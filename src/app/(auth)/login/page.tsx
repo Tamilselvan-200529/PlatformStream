@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
-import { LogIn, Loader2 } from 'lucide-react';
+import { LogIn, Loader2, Info } from 'lucide-react';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -40,7 +40,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4 pt-4">
             {error && (
-              <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-lg font-medium border border-destructive/20 text-center">
+              <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-lg font-medium border border-destructive/20 text-center animate-in fade-in zoom-in-95 duration-200">
                 {error}
               </div>
             )}
@@ -52,6 +52,7 @@ export default function LoginPage() {
                 type="email" 
                 placeholder="name@example.com" 
                 required 
+                onChange={() => setError('')}
                 className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
               />
             </div>
@@ -64,8 +65,16 @@ export default function LoginPage() {
                 name="password" 
                 type="password" 
                 required 
+                onChange={() => setError('')}
                 className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
               />
+            </div>
+
+            <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-100 flex gap-3 text-xs text-blue-700">
+              <Info className="h-4 w-4 flex-shrink-0" />
+              <p>
+                <strong>Prototyping Mode:</strong> Any email you enter will be registered automatically if it doesn't exist. Try <code>demo@rival.io</code> with <code>password</code>.
+              </p>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 pt-4 pb-8">

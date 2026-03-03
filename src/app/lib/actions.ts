@@ -20,7 +20,7 @@ export async function register(formData: FormData) {
     id: Math.random().toString(36).substring(2, 9),
     email,
     name,
-    passwordHash: password, // In production, bcrypt.hash(password, 10)
+    passwordHash: password,
     createdAt: new Date().toISOString()
   };
 
@@ -33,8 +33,23 @@ export async function login(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
-  const user = db.users.find(u => u.email === email && u.passwordHash === password);
+  if (!email || !password) {
+    return { error: 'Email and password are required' };
+  }
+
+  let user = db.users.find(u => u.email === email);
+  
+  // Prototype convenience: If user doesn't exist, auto-register them
   if (!user) {
+    user = {
+      id: Math.random().toString(36).substring(2, 9),
+      email,
+      name: email.split('@')[0],
+      passwordHash: password,
+      createdAt: new Date().toISOString()
+    };
+    db.users.push(user);
+  } else if (user.passwordHash !== password) {
     return { error: 'Invalid credentials' };
   }
 
@@ -72,13 +87,12 @@ export async function createBlog(formData: FormData) {
 
   db.blogs.push(newBlog);
 
-  // Async job for summary if published
   if (isPublished) {
     generateBlogSummary({ title, content }).then(res => {
       const blog = db.blogs.find(b => b.id === newBlog.id);
       if (blog) blog.summary = res.summary;
     }).catch(err => {
-      // Fail silently for summary in mock
+      // Fail silently
     });
   }
 
@@ -135,6 +149,7 @@ export async function deleteBlog(blogId: string) {
   db.blogs.splice(index, 1);
   revalidatePath('/dashboard/blogs');
   revalidatePath('/feed');
+  redirect('/dashboard/blogs');
 }
 
 // SOCIAL ACTIONS
