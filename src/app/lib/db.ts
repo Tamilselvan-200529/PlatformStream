@@ -1,12 +1,3 @@
-// This is a placeholder for actual Prisma client if it were installed.
-// Since we are simulating the DB functionality in a scaffolded NextJS environment without a real DB connection, 
-// we will use a global mock store or a local storage simulation for this demo.
-// In a real project, this would be: 
-// import { PrismaClient } from '@prisma/client'
-// export const db = new PrismaClient()
-
-import { GenerateBlogSummaryOutput } from '@/ai/flows/generate-blog-summary';
-
 export interface User {
   id: string;
   email: string;
@@ -55,7 +46,7 @@ class MockDB {
       id: 'u1',
       email: 'demo@rival.io',
       name: 'Demo User',
-      passwordHash: '$2b$10$demoHash', // Simulating hashed password
+      passwordHash: 'password', // Simple mock password
       createdAt: new Date().toISOString()
     };
     this.users.push(demoUser);
@@ -91,5 +82,9 @@ class MockDB {
 }
 
 const globalForDb = global as unknown as { mockDb: MockDB };
-export const db = globalForDb.mockDb || new MockDB();
-if (process.env.NODE_ENV !== 'production') globalForDb.mockDb = db;
+
+if (!globalForDb.mockDb) {
+  globalForDb.mockDb = new MockDB();
+}
+
+export const db = globalForDb.mockDb;

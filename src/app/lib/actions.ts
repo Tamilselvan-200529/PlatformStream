@@ -50,12 +50,14 @@ export async function signOutAction() {
 // BLOG ACTIONS
 export async function createBlog(formData: FormData) {
   const user = await getSession();
-  if (!user) throw new Error('Unauthorized');
+  if (!user) {
+    redirect('/login');
+  }
 
   const title = formData.get('title') as string;
   const content = formData.get('content') as string;
   const isPublished = formData.get('isPublished') === 'true';
-  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
+  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '') || `post-${Math.random().toString(36).substring(2, 7)}`;
 
   const newBlog: Blog = {
     id: Math.random().toString(36).substring(2, 9),
@@ -72,11 +74,12 @@ export async function createBlog(formData: FormData) {
 
   // Async job for summary if published
   if (isPublished) {
-    // Note: We don't await this to simulate background processing
     generateBlogSummary({ title, content }).then(res => {
       const blog = db.blogs.find(b => b.id === newBlog.id);
       if (blog) blog.summary = res.summary;
-    }).catch(console.error);
+    }).catch(err => {
+      // Fail silently for summary in mock
+    });
   }
 
   revalidatePath('/dashboard');
@@ -86,10 +89,14 @@ export async function createBlog(formData: FormData) {
 
 export async function updateBlog(blogId: string, formData: FormData) {
   const user = await getSession();
-  if (!user) throw new Error('Unauthorized');
+  if (!user) {
+    redirect('/login');
+  }
 
   const blog = db.blogs.find(b => b.id === blogId && b.userId === user.id);
-  if (!blog) throw new Error('Blog not found or unauthorized');
+  if (!blog) {
+    return { error: 'Blog not found or unauthorized' };
+  }
 
   const title = formData.get('title') as string;
   const content = formData.get('content') as string;
@@ -103,7 +110,9 @@ export async function updateBlog(blogId: string, formData: FormData) {
   if (isPublished && !blog.summary) {
     generateBlogSummary({ title, content }).then(res => {
       blog.summary = res.summary;
-    }).catch(console.error);
+    }).catch(err => {
+      // Fail silently
+    });
   }
 
   revalidatePath('/dashboard');
@@ -114,10 +123,14 @@ export async function updateBlog(blogId: string, formData: FormData) {
 
 export async function deleteBlog(blogId: string) {
   const user = await getSession();
-  if (!user) throw new Error('Unauthorized');
+  if (!user) {
+    redirect('/login');
+  }
 
   const index = db.blogs.findIndex(b => b.id === blogId && b.userId === user.id);
-  if (index === -1) throw new Error('Blog not found or unauthorized');
+  if (index === -1) {
+    return { error: 'Blog not found or unauthorized' };
+  }
 
   db.blogs.splice(index, 1);
   revalidatePath('/dashboard/blogs');
@@ -141,7 +154,7 @@ export async function toggleLike(blogId: string) {
     });
   }
 
-  revalidatePath(`/blogs`);
+  revalidatePath(`/blogs/${blogId}`);
   revalidatePath('/feed');
   return { success: true };
 }
@@ -160,6 +173,6 @@ export async function addComment(blogId: string, content: string) {
     createdAt: new Date().toISOString()
   });
 
-  revalidatePath(`/blogs`);
+  revalidatePath(`/blogs/${blogId}`);
   return { success: true };
 }

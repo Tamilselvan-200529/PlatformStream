@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { useState } from 'react';
-import { Save, Eye, ChevronLeft, Loader2, Sparkles } from 'lucide-react';
+import { Save, ChevronLeft, Loader2, Sparkles, Globe } from 'lucide-react';
 import Link from 'next/link';
 
 export default function NewBlogPage() {
@@ -123,5 +123,3 @@ export default function NewBlogPage() {
     </div>
   );
 }
-
-import { Globe } from 'lucide-react';
