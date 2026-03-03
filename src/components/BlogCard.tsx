@@ -3,22 +3,55 @@
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import Link from 'next/link';
-import { MessageSquare, Heart, Clock, ArrowRight } from 'lucide-react';
+import { MessageSquare, Heart, Clock, ArrowRight, Trash2, Edit3, Loader2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from './ui/button';
+import { deleteBlog } from '@/app/lib/actions';
+import { useState } from 'react';
 
-export function BlogCard({ blog, author, likeCount, commentCount }: any) {
+export function BlogCard({ blog, author, likeCount, commentCount, currentUserId }: any) {
+  const [deleting, setDeleting] = useState(false);
+  const isOwner = currentUserId === blog.userId;
+
+  async function handleDelete(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to delete this post?')) return;
+    setDeleting(true);
+    await deleteBlog(blog.id);
+  }
+
   return (
-    <Card className="group overflow-hidden border-none shadow-md transition-all hover:shadow-xl hover:-translate-y-1 bg-white">
+    <Card className="group overflow-hidden border-none shadow-md transition-all hover:shadow-xl hover:-translate-y-1 bg-white relative">
       <CardHeader className="space-y-4">
         <div className="flex items-center justify-between">
           <Badge variant="secondary" className="bg-accent/10 text-accent-foreground font-medium">
             Published
           </Badge>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Clock className="h-3 w-3" />
-            {formatDistanceToNow(new Date(blog.createdAt))} ago
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Clock className="h-3 w-3" />
+              {formatDistanceToNow(new Date(blog.createdAt))} ago
+            </span>
+            {isOwner && (
+              <div className="flex items-center gap-1 z-10">
+                <Link href={`/dashboard/blogs/${blog.id}/edit`}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7">
+                    <Edit3 className="h-3 w-3" />
+                  </Button>
+                </Link>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-7 w-7 text-destructive hover:bg-destructive/10" 
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         <Link href={`/blogs/${blog.slug}`}>
           <CardTitle className="text-xl font-bold leading-tight group-hover:text-primary transition-colors line-clamp-2">

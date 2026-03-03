@@ -16,7 +16,7 @@ export default async function FeedPage() {
       
       <main className="container mx-auto px-4 py-12 max-w-6xl">
         <header className="mb-12 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-bold uppercase tracking-widest">
             <Sparkles className="h-4 w-4" />
             Community Stream
           </div>
@@ -49,6 +49,7 @@ export default async function FeedPage() {
                   author={author} 
                   likeCount={likeCount} 
                   commentCount={commentCount} 
+                  currentUserId={user?.id}
                 />
               );
             })

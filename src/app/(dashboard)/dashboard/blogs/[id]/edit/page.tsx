@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useState, useEffect } from 'react';
-import { updateBlog } from '@/app/lib/actions';
+import { updateBlog, deleteBlog } from '@/app/lib/actions';
 import { db, Blog } from '@/app/lib/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
-import { Save, ChevronLeft, Loader2, Sparkles, Globe } from 'lucide-react';
+import { Save, ChevronLeft, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function EditBlogPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,9 +17,9 @@ export default function EditBlogPage({ params }: { params: Promise<{ id: string 
   const [blog, setBlog] = useState<Blog | null>(null);
   const [isPublished, setIsPublished] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    // In a real app, this would be a server component or a fetch
     const found = db.blogs.find(b => b.id === id);
     if (found) {
       setBlog(found);
@@ -27,17 +27,33 @@ export default function EditBlogPage({ params }: { params: Promise<{ id: string 
     }
   }, [id]);
 
+  async function handleDelete() {
+    if (!confirm('Are you sure you want to delete this post?')) return;
+    setDeleting(true);
+    await deleteBlog(id);
+  }
+
   if (!blog) return <div className="p-8 text-center animate-pulse">Loading content...</div>;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between gap-4">
         <Link href="/dashboard/blogs">
           <Button variant="ghost" size="sm" className="gap-2 text-slate-500">
             <ChevronLeft className="h-4 w-4" />
             My Blogs
           </Button>
         </Link>
+        <Button 
+          variant="destructive" 
+          size="sm" 
+          className="gap-2" 
+          onClick={handleDelete}
+          disabled={deleting}
+        >
+          {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          Delete Post
+        </Button>
       </div>
 
       <div className="space-y-1">
@@ -123,11 +139,11 @@ export default function EditBlogPage({ params }: { params: Promise<{ id: string 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <p className="text-[10px] font-bold text-slate-400 uppercase">Likes</p>
-                  <p className="text-xl font-black text-primary">0</p>
+                  <p className="text-xl font-black text-primary">{db.likes.filter(l => l.blogId === id).length}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-[10px] font-bold text-slate-400 uppercase">Comments</p>
-                  <p className="text-xl font-black text-accent">0</p>
+                  <p className="text-xl font-black text-accent">{db.comments.filter(c => c.blogId === id).length}</p>
                 </div>
               </div>
             </div>

@@ -3,12 +3,13 @@ import { db } from '@/app/lib/db';
 import { getSession } from '@/app/lib/auth';
 import { Navbar } from '@/components/Navbar';
 import { format } from 'date-fns';
-import { Heart, MessageSquare, ArrowLeft, Share2, Clock } from 'lucide-react';
+import { Heart, MessageSquare, ArrowLeft, Share2, Clock, Trash2, Edit3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CommentSection } from '@/components/CommentSection';
 import { LikeAction } from '@/components/LikeAction';
+import { deleteBlog } from '@/app/lib/actions';
 
 export default async function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -24,6 +25,8 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
     .filter(c => c.blogId === blog.id)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
+  const isOwner = user?.id === blog.userId;
+
   return (
     <div className="min-h-screen bg-white">
       <Navbar user={user} />
@@ -32,10 +35,28 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
         {/* Header Section */}
         <header className="bg-slate-50 py-20 mb-12 border-b">
           <div className="container mx-auto px-4 max-w-4xl">
-            <Link href="/feed" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-primary transition-colors mb-8 group">
-              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-              Back to Feed
-            </Link>
+            <div className="flex items-center justify-between mb-8">
+              <Link href="/feed" className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-primary transition-colors group">
+                <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+                Back to Feed
+              </Link>
+              {isOwner && (
+                <div className="flex items-center gap-2">
+                  <Link href={`/dashboard/blogs/${blog.id}/edit`}>
+                    <Button variant="outline" size="sm" className="gap-2">
+                      <Edit3 className="h-4 w-4" />
+                      Edit
+                    </Button>
+                  </Link>
+                  <form action={async () => { 'use server'; await deleteBlog(blog.id); }}>
+                    <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/5 hover:text-destructive gap-2">
+                      <Trash2 className="h-4 w-4" />
+                      Delete
+                    </Button>
+                  </form>
+                </div>
+              )}
+            </div>
             <div className="space-y-6">
               <h1 className="text-4xl md:text-6xl font-black text-slate-900 leading-[1.1] tracking-tight">
                 {blog.title}
