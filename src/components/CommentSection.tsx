@@ -1,16 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { addComment } from '@/app/lib/actions';
+import { addComment, deleteComment } from '@/app/lib/actions';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { formatDistanceToNow } from 'date-fns';
 import { db } from '@/app/lib/db';
-import { Loader2, Send } from 'lucide-react';
+import { Loader2, Send, Trash2 } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
 
 export function CommentSection({ blogId, comments, user }: any) {
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function handleSubmit() {
     if (!content.trim()) return;
@@ -18,8 +20,20 @@ export function CommentSection({ blogId, comments, user }: any) {
     const res = await addComment(blogId, content);
     if (!res?.error) {
       setContent('');
+    } else {
+      toast({ title: 'Error', description: res.error, variant: 'destructive' });
     }
     setLoading(false);
+  }
+
+  async function handleDelete(commentId: string) {
+    if (!confirm('Are you sure you want to delete this comment?')) return;
+    setDeletingId(commentId);
+    const res = await deleteComment(commentId);
+    if (res?.error) {
+      toast({ title: 'Error', description: res.error, variant: 'destructive' });
+    }
+    setDeletingId(null);
   }
 
   return (
@@ -61,17 +75,33 @@ export function CommentSection({ blogId, comments, user }: any) {
       <div className="space-y-8">
         {comments.map((comment: any) => {
           const commenter = db.users.find(u => u.id === comment.userId);
+          const isOwner = user?.id === comment.userId;
+          const isDeleting = deletingId === comment.id;
+
           return (
-            <div key={comment.id} className="flex gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
+            <div key={comment.id} className="flex gap-4 animate-in fade-in slide-in-from-top-2 duration-300 group">
               <div className="h-10 w-10 rounded-full bg-slate-100 flex-shrink-0 flex items-center justify-center text-slate-500 font-bold">
                 {commenter?.name.charAt(0)}
               </div>
               <div className="flex-1 space-y-1.5 min-w-0">
-                <div className="flex items-center gap-3">
-                  <p className="font-black text-sm text-slate-900">{commenter?.name}</p>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-                    {formatDistanceToNow(new Date(comment.createdAt))} ago
-                  </span>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <p className="font-black text-sm text-slate-900">{commenter?.name}</p>
+                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                      {formatDistanceToNow(new Date(comment.createdAt))} ago
+                    </span>
+                  </div>
+                  {isOwner && (
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-8 w-8 text-slate-300 hover:text-destructive hover:bg-destructive/5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => handleDelete(comment.id)}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                    </Button>
+                  )}
                 </div>
                 <div className="bg-slate-50 p-4 rounded-xl rounded-tl-none border border-slate-100">
                   <p className="text-slate-700 leading-relaxed">{comment.content}</p>

@@ -176,3 +176,17 @@ export async function addComment(blogId: string, content: string) {
   revalidatePath(`/blogs/${blogId}`);
   return { success: true };
 }
+
+export async function deleteComment(commentId: string) {
+  const user = await getSession();
+  if (!user) return { error: 'Unauthorized' };
+
+  const index = db.comments.findIndex(c => c.id === commentId && c.userId === user.id);
+  if (index === -1) return { error: 'Comment not found or unauthorized' };
+
+  const comment = db.comments[index];
+  db.comments.splice(index, 1);
+  
+  revalidatePath(`/blogs/${comment.blogId}`);
+  return { success: true };
+}
