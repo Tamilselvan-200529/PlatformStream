@@ -4,6 +4,7 @@ import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarMenu, S
 import { LayoutDashboard, FileText, PlusCircle, Settings, LogOut, User, Home } from 'lucide-react';
 import Link from 'next/link';
 import { signOutAction } from '@/app/lib/actions';
+import { Button } from '@/components/ui/button';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await getSession();
