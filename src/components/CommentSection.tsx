@@ -1,0 +1,86 @@
+'use client';
+
+import { useState } from 'react';
+import { addComment } from '@/app/lib/actions';
+import { Button } from './ui/button';
+import { Textarea } from './ui/textarea';
+import { formatDistanceToNow } from 'date-fns';
+import { db } from '@/app/lib/db';
+import { Loader2, Send } from 'lucide-react';
+
+export function CommentSection({ blogId, comments, user }: any) {
+  const [content, setContent] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit() {
+    if (!content.trim()) return;
+    setLoading(true);
+    const res = await addComment(blogId, content);
+    if (!res?.error) {
+      setContent('');
+    }
+    setLoading(false);
+  }
+
+  return (
+    <div className="space-y-12">
+      {user ? (
+        <div className="space-y-4 bg-slate-50 p-6 rounded-2xl border border-slate-100 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-bold text-xs">
+              {user.name.charAt(0)}
+            </div>
+            <p className="font-bold text-sm">Join the discussion as {user.name}</p>
+          </div>
+          <Textarea 
+            placeholder="What are your thoughts?" 
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            className="min-h-[120px] bg-white border-slate-200 shadow-none resize-none focus:ring-accent"
+          />
+          <div className="flex justify-end">
+            <Button 
+              onClick={handleSubmit} 
+              disabled={loading || !content.trim()} 
+              className="gap-2 bg-accent text-accent-foreground hover:bg-accent/90 px-8"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Post Comment
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="p-12 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50">
+          <p className="text-slate-600 mb-6 font-medium">Please sign in to join the conversation.</p>
+          <Button asChild variant="outline" className="px-12">
+            <a href="/login">Sign In</a>
+          </Button>
+        </div>
+      )}
+
+      <div className="space-y-8">
+        {comments.map((comment: any) => {
+          const commenter = db.users.find(u => u.id === comment.userId);
+          return (
+            <div key={comment.id} className="flex gap-4 animate-in fade-in slide-in-from-top-2 duration-300">
+              <div className="h-10 w-10 rounded-full bg-slate-100 flex-shrink-0 flex items-center justify-center text-slate-500 font-bold">
+                {commenter?.name.charAt(0)}
+              </div>
+              <div className="flex-1 space-y-1.5 min-w-0">
+                <div className="flex items-center gap-3">
+                  <p className="font-black text-sm text-slate-900">{commenter?.name}</p>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                    {formatDistanceToNow(new Date(comment.createdAt))} ago
+                  </span>
+                </div>
+                <div className="bg-slate-50 p-4 rounded-xl rounded-tl-none border border-slate-100">
+                  <p className="text-slate-700 leading-relaxed">{comment.content}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

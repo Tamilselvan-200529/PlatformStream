@@ -1,0 +1,69 @@
+'use client';
+
+import Link from 'next/link';
+import { Button } from './ui/button';
+import { usePathname } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import { LayoutDashboard, Rss, LogIn, UserPlus } from 'lucide-react';
+
+export function Navbar({ user }: { user: any }) {
+  const pathname = usePathname();
+
+  return (
+    <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+        <div className="flex items-center gap-8">
+          <Link href="/" className="flex items-center gap-2 font-headline text-xl font-bold text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              P
+            </div>
+            <span>PlatformStream</span>
+          </Link>
+          <div className="hidden md:flex items-center gap-6">
+            <Link
+              href="/feed"
+              className={cn(
+                "flex items-center gap-2 text-sm font-medium transition-colors hover:text-primary",
+                pathname === '/feed' ? "text-primary" : "text-muted-foreground"
+              )}
+            >
+              <Rss className="h-4 w-4" />
+              Feed
+            </Link>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          {user ? (
+            <>
+              <Link href="/dashboard">
+                <Button variant="ghost" size="sm" className="gap-2">
+                  <LayoutDashboard className="h-4 w-4" />
+                  Dashboard
+                </Button>
+              </Link>
+              <div className="h-8 w-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-bold">
+                {user.name.charAt(0)}
+              </div>
+            </>
+          ) : (
+            <>
+              <Link href="/login">
+                <Button variant="ghost" size="sm" className="gap-2">
+                  <LogIn className="h-4 w-4" />
+                  Login
+                </Button>
+              </Link>
+              <Link href="/register">
+                <Button size="sm" className="gap-2">
+                  <UserPlus className="h-4 w-4" />
+                  Join
+                </Button>
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
