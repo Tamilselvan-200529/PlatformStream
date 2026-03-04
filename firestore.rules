@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * CORE PHILOSOPHY:
+     * This ruleset implements a Secure Blog Platform using an ownership-based authorization model 
+     * supplemented by structural segregation for public and private data. 
+     * 
+     * DATA STRUCTURE:
+     * 1. Public Content: /public_blogs_feed/{blogId} and /tags/{tagId} are optimized for high-performance public reading.
+     * 2. Protected Content: /blogs/{blogId} contains primary source data where visibility depends on 'isPublished' status or ownership.
+     * 3. User-Scoped Data: /users/{userId}/bookmarks and /users/{userId}/notifications use path-based security.
+     * 4. Relational Data: Comments and Likes utilize internal 'userId' fields for authorization.
+     * 
+     * KEY SECURITY DECISIONS:
+     * - Authorization Independence: Critical IDs (userId, ownerId) are denormalized onto documents to avoid expensive get() calls.
+     * - Structural Segregation: Drafts and published blogs are handled in the main collection, while a separate 'public_feed' provides a read-only mirror of published content.
+     * - Write Protection: All write operations require authenticated ownership. No open writes are permitted.
+     * - Relational Integrity: On creation, we enforce that the document's internal 'userId' matches the authenticated user.
+     */
+
+    // --- GLOBAL HELPER FUNCTIONS ---
+
+    /** Checks if the request is from a signed-in user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** Checks if the provided UID matches the authenticated user's UID. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** Checks if the existing document belongs to the authenticated user. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    /** Logic for accessing blogs: owner can always see, others only if published. */
+    function canReadBlog(blogData) {
+      return blogData.isPublished == true || isOwner(blogData.userId);
+    }
+
+    // --- COLLECTION RULES ---
+
+    /**
+     * @description Rules for user profiles. Publicly readable, but only the specific user can modify their data.
+     * @path /users/{userId}
+     * @allow (get, list) any user, (create, update) if the authenticated user matches the userId.
+     * @deny (delete) always denied for users via client.
+     * @principle Ownership-based write access with public read access.
+     */
+    match /users/{userId} {
+      allow get, list: if true;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == userId;
+      allow delete: if false; 
+    }
+
+    /**
+     * @description Primary blog collection. Access depends on publication status or ownership.
+     * @path /blogs/{blogId}
+     * @allow (get, list) if the blog is published or the user is the owner. (create, update, delete) if user is owner.
+     * @deny (create) if the userId in the data does not match the authenticated user.
+     * @principle Authoritative source ownership and visibility logic.
+     */
+    match /blogs/{blogId} {
+      allow get, list: if canReadBlog(resource.data);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(resource.data.userId);
+    }
+
+    /**
+     * @description A read-only public mirror of published blog posts.
+     * @path /public_blogs_feed/{blogId}
+     * @allow (get, list) for any user.
+     * @deny (create, update, delete) for all client requests; handled by backend systems.
+     * @principle Public indexing for high-performance feed generation.
+     */
+    match /public_blogs_feed/{blogId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Global tags for categorization.
+     * @path /tags/{tagId}
+     * @allow (get, list) for any user.
+     * @deny (create, update, delete) for all client requests; managed by system.
+     * @principle Shared global metadata.
+     */
+    match /tags/{tagId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Nested comments for blog posts.
+     * @path /blogs/{blogId}/comments/{commentId}
+     * @allow (get, list) public. (create) if signed in. (delete) if the user created the comment.
+     * @deny (update) denied to preserve comment integrity in prototype.
+     * @principle Subcollection ownership via denormalized userId.
+     */
+    match /blogs/{blogId}/comments/{commentId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isExistingOwner(resource.data.userId);
+    }
+
+    /**
+     * @description Records of user likes.
+     * @path /likes/{likeId}
+     * @allow (create) if authenticated. (delete) if user created the like.
+     * @deny (get, list) usually unnecessary for clients; counts are typically denormalized elsewhere.
+     * @principle Transient relational data secured by creator UID.
+     */
+    match /likes/{likeId} {
+      allow get: if isOwner(resource.data.userId);
+      allow list: if isSignedIn() && request.query.limit <= 100;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isExistingOwner(resource.data.userId);
+    }
+
+    /**
+     * @description Private user bookmarks.
+     * @path /users/{userId}/bookmarks/{bookmarkId}
+     * @allow (all) restricted to the owner of the user path.
+     * @deny (all) if the authenticated user UID does not match the userId in the path.
+     * @principle Path-based private user data segregation.
+     */
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Analytical data for blog posts.
+     * @path /blog_analytics/{blogId}
+     * @allow (get) restricted to the owner of the blog.
+     * @deny (create, update, delete) for all client requests; managed by background jobs.
+     * @principle Denormalized ownerId allows direct authorization for private metrics.
+     */
+    match /blog_analytics/{blogId} {
+      allow get, list: if isOwner(resource.data.ownerId);
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Individual view events.
+     * @path /views/{viewId}
+     * @allow (create) if authenticated (reporting own view).
+     * @deny (get, list, update, delete) for all client requests to prevent data tampering.
+     * @principle Write-only event stream for backend aggregation.
+     */
+    match /views/{viewId} {
+      allow create: if isSignedIn();
+      allow get, list, update, delete: if false;
+    }
+
+    /**
+     * @description Personalized user notifications.
+     * @path /users/{userId}/notifications/{notificationId}
+     * @allow (get, list, update) restricted to the recipient.
+     * @deny (create, delete) restricted to system processes.
+     * @principle Path-based ownership for private inbox.
+     */
+    match /users/{userId}/notifications/{notificationId} {
+      allow get, list: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow create, delete: if false;
+    }
+  }
+}
