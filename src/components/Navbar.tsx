@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { Button } from './ui/button';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, Rss, LogIn, UserPlus } from 'lucide-react';
+import { LayoutDashboard, Rss, LogIn, UserPlus, Bell } from 'lucide-react';
+import { ThemeToggle } from './ThemeToggle';
 
 export function Navbar({ user }: { user: any }) {
   const pathname = usePathname();
@@ -33,16 +34,21 @@ export function Navbar({ user }: { user: any }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
           {user ? (
             <>
+              <Button variant="ghost" size="icon" className="relative">
+                <Bell className="h-5 w-5" />
+                <span className="absolute top-2 right-2 h-2 w-2 bg-destructive rounded-full" />
+              </Button>
               <Link href="/dashboard">
                 <Button variant="ghost" size="sm" className="gap-2">
                   <LayoutDashboard className="h-4 w-4" />
-                  Dashboard
+                  <span className="hidden sm:inline">Dashboard</span>
                 </Button>
               </Link>
-              <div className="h-8 w-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-bold">
+              <div className="h-8 w-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-bold border-2 border-background shadow-sm">
                 {user.name.charAt(0)}
               </div>
             </>
