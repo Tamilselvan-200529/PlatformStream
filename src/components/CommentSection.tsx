@@ -8,6 +8,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { db } from '@/app/lib/db';
 import { Loader2, Send, Trash2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 export function CommentSection({ blogId, comments, user }: any) {
   const [content, setContent] = useState('');
@@ -114,5 +115,3 @@ export function CommentSection({ blogId, comments, user }: any) {
     </div>
   );
 }
-
-import Link from 'next/link';
