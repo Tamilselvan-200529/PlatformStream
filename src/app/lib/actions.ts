@@ -67,6 +67,7 @@ export async function createBlog(formData: FormData) {
   const user = await getSession();
   if (!user) {
     redirect('/login');
+    return;
   }
 
   const title = formData.get('title') as string;
@@ -105,6 +106,7 @@ export async function updateBlog(blogId: string, formData: FormData) {
   const user = await getSession();
   if (!user) {
     redirect('/login');
+    return;
   }
 
   const blog = db.blogs.find(b => b.id === blogId && b.userId === user.id);
@@ -139,6 +141,7 @@ export async function deleteBlog(blogId: string) {
   const user = await getSession();
   if (!user) {
     redirect('/login');
+    return;
   }
 
   const index = db.blogs.findIndex(b => b.id === blogId && b.userId === user.id);

@@ -67,7 +67,7 @@ export function CommentSection({ blogId, comments, user }: any) {
         <div className="p-12 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50">
           <p className="text-slate-600 mb-6 font-medium">Please sign in to join the conversation.</p>
           <Button asChild variant="outline" className="px-12">
-            <a href="/login">Sign In</a>
+            <Link href="/login">Sign In</Link>
           </Button>
         </div>
       )}
@@ -114,3 +114,5 @@ export function CommentSection({ blogId, comments, user }: any) {
     </div>
   );
 }
+
+import Link from 'next/link';
