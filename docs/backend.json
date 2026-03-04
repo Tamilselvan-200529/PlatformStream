@@ -4,7 +4,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user account within the platform, including authentication-related details (managed externally) and public profile information.",
+      "description": "Represents a user account within the platform, capable of authoring blogs and comments, and interacting with posts through likes.",
       "properties": {
         "id": {
           "type": "string",
@@ -12,72 +12,23 @@
         },
         "email": {
           "type": "string",
-          "description": "The unique email address of the user.",
+          "description": "The unique email address of the user, used for login and identification.",
           "format": "email"
         },
-        "name": {
+        "passwordHash": {
           "type": "string",
-          "description": "The public display name or full name of the user."
+          "description": "The hashed password of the user for secure authentication. (Note: Actual password not stored directly)."
         },
         "createdAt": {
           "type": "string",
           "description": "Timestamp indicating when the user account was created.",
           "format": "date-time"
-        },
-        "blogIds": {
-          "type": "array",
-          "description": "References to Blogs authored by this user. (Relationship: User 1:N Blog)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "commentIds": {
-          "type": "array",
-          "description": "References to Comments made by this user. (Relationship: User 1:N Comment)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "likeIds": {
-          "type": "array",
-          "description": "References to Likes made by this user. (Relationship: User 1:N Like)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "bookmarkIds": {
-          "type": "array",
-          "description": "References to Bookmarks created by this user. (Relationship: User 1:N Bookmark)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "notificationRecipientIds": {
-          "type": "array",
-          "description": "References to Notifications received by this user. (Relationship: User 1:N Notification as recipient)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "notificationSenderIds": {
-          "type": "array",
-          "description": "References to Notifications where this user is the sender. (Relationship: User 1:N Notification as sender)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "viewIds": {
-          "type": "array",
-          "description": "References to Views recorded by this user. (Relationship: User 1:N View)",
-          "items": {
-            "type": "string"
-          }
         }
       },
       "required": [
         "id",
         "email",
-        "name",
+        "passwordHash",
         "createdAt"
       ]
     },
@@ -85,7 +36,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Blog",
       "type": "object",
-      "description": "Represents a blog post created by a user, including content, publication status, and associated metadata.",
+      "description": "Represents a blog post authored by a user, which can be published publicly, liked, and commented on.",
       "properties": {
         "id": {
           "type": "string",
@@ -101,71 +52,29 @@
         },
         "slug": {
           "type": "string",
-          "description": "A unique, URL-friendly identifier for the blog post."
+          "description": "A URL-friendly, unique identifier for the blog post, derived from its title."
         },
         "content": {
           "type": "string",
-          "description": "The full content of the blog post, typically in Markdown or HTML."
+          "description": "The full content of the blog post, typically in markdown or HTML format."
         },
         "summary": {
           "type": "string",
-          "description": "A short, AI-generated summary of the blog post content. Nullable if not yet generated or not applicable."
+          "description": "An AI-generated summary of the blog post, used for quick overview in feeds."
         },
         "isPublished": {
           "type": "boolean",
-          "description": "Indicates whether the blog post is publicly visible."
+          "description": "A flag indicating whether the blog post is publicly visible or not."
         },
         "createdAt": {
           "type": "string",
-          "description": "Timestamp indicating when the blog post was created.",
+          "description": "Timestamp indicating when the blog post was initially created.",
           "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
-          "description": "Timestamp indicating the last time the blog post was updated.",
+          "description": "Timestamp indicating when the blog post was last updated.",
           "format": "date-time"
-        },
-        "commentIds": {
-          "type": "array",
-          "description": "References to Comments on this blog post. (Relationship: Blog 1:N Comment)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "likeIds": {
-          "type": "array",
-          "description": "References to Likes on this blog post. (Relationship: Blog 1:N Like)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "viewIds": {
-          "type": "array",
-          "description": "References to Views for this blog post. (Relationship: Blog 1:N View)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "bookmarkIds": {
-          "type": "array",
-          "description": "References to Bookmarks associated with this blog post. (Relationship: Blog 1:N Bookmark)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "notificationIds": {
-          "type": "array",
-          "description": "References to Notifications related to this blog post. (Relationship: Blog 1:N Notification)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "tagIds": {
-          "type": "array",
-          "description": "References to Tags associated with this blog post. (Relationship: Blog N:N Tag)",
-          "items": {
-            "type": "string"
-          }
         }
       },
       "required": [
@@ -179,50 +88,42 @@
         "updatedAt"
       ]
     },
-    "Tag": {
+    "Like": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Tag",
+      "title": "Like",
       "type": "object",
-      "description": "Represents a categorization tag that can be applied to blog posts for better organization and discovery.",
+      "description": "Represents a user's expression of approval for a specific blog post.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Tag entity."
+          "description": "Unique identifier for the Like entity."
         },
-        "name": {
+        "userId": {
           "type": "string",
-          "description": "The unique name of the tag (e.g., 'Web Development', 'NestJS')."
+          "description": "Reference to the User who liked the blog post. (Relationship: User 1:N Like)"
+        },
+        "blogId": {
+          "type": "string",
+          "description": "Reference to the Blog post that was liked. (Relationship: Blog 1:N Like)"
         },
         "createdAt": {
           "type": "string",
-          "description": "Timestamp indicating when the tag was created.",
+          "description": "Timestamp indicating when the like was registered.",
           "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp indicating the last time the tag was updated.",
-          "format": "date-time"
-        },
-        "blogIds": {
-          "type": "array",
-          "description": "References to Blogs associated with this tag. (Relationship: Tag N:N Blog)",
-          "items": {
-            "type": "string"
-          }
         }
       },
       "required": [
         "id",
-        "name",
-        "createdAt",
-        "updatedAt"
+        "userId",
+        "blogId",
+        "createdAt"
       ]
     },
     "Comment": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Comment",
       "type": "object",
-      "description": "Represents a user's comment on a blog post.",
+      "description": "Represents a user's comment made on a specific blog post.",
       "properties": {
         "id": {
           "type": "string",
@@ -230,11 +131,11 @@
         },
         "blogId": {
           "type": "string",
-          "description": "Reference to the Blog post on which the comment was made. (Relationship: Blog 1:N Comment)"
+          "description": "Reference to the Blog post this comment belongs to. (Relationship: Blog 1:N Comment)"
         },
         "userId": {
           "type": "string",
-          "description": "Reference to the User who made the comment. (Relationship: User 1:N Comment)"
+          "description": "Reference to the User who authored this comment. (Relationship: User 1:N Comment)"
         },
         "content": {
           "type": "string",
@@ -251,147 +152,6 @@
         "blogId",
         "userId",
         "content",
-        "createdAt"
-      ]
-    },
-    "Like": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Like",
-      "type": "object",
-      "description": "Represents a user's 'like' reaction to a blog post.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Like entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who liked the blog post. (Relationship: User 1:N Like)"
-        },
-        "blogId": {
-          "type": "string",
-          "description": "Reference to the Blog post that was liked. (Relationship: Blog 1:N Like)"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp indicating when the like was recorded.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "blogId",
-        "createdAt"
-      ]
-    },
-    "Bookmark": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Bookmark",
-      "type": "object",
-      "description": "Represents a user's saved (bookmarked) blog post for later access.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Bookmark entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who bookmarked the blog post. (Relationship: User 1:N Bookmark)"
-        },
-        "blogId": {
-          "type": "string",
-          "description": "Reference to the Blog post that was bookmarked. (Relationship: Blog 1:N Bookmark)"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp indicating when the bookmark was created.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "blogId",
-        "createdAt"
-      ]
-    },
-    "View": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "View",
-      "type": "object",
-      "description": "Records an instance of a blog post being viewed, used for analytics.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the View entity."
-        },
-        "blogId": {
-          "type": "string",
-          "description": "Reference to the Blog post that was viewed. (Relationship: Blog 1:N View)"
-        },
-        "userId": {
-          "type": "string",
-          "description": "Optional reference to the User who viewed the blog post. Nullable for unauthenticated views. (Relationship: User 1:N View)"
-        },
-        "viewedAt": {
-          "type": "string",
-          "description": "Timestamp indicating when the blog post was viewed.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "blogId",
-        "viewedAt"
-      ]
-    },
-    "Notification": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Notification",
-      "type": "object",
-      "description": "Represents a notification sent to a user about an activity on the platform (e.g., likes, comments).",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Notification entity."
-        },
-        "recipientId": {
-          "type": "string",
-          "description": "Reference to the User who is the recipient of this notification. (Relationship: User 1:N Notification as recipient)"
-        },
-        "senderId": {
-          "type": "string",
-          "description": "Optional reference to the User who initiated the action causing this notification. Nullable if system-generated. (Relationship: User 1:N Notification as sender)"
-        },
-        "blogId": {
-          "type": "string",
-          "description": "Optional reference to the Blog post related to this notification. Nullable if not directly blog-related. (Relationship: Blog 1:N Notification)"
-        },
-        "type": {
-          "type": "string",
-          "description": "The type of notification (e.g., 'BLOG_LIKED', 'COMMENT_ADDED')."
-        },
-        "message": {
-          "type": "string",
-          "description": "The human-readable message of the notification."
-        },
-        "isRead": {
-          "type": "boolean",
-          "description": "Indicates whether the user has read the notification."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp indicating when the notification was created.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "recipientId",
-        "type",
-        "message",
-        "isRead",
         "createdAt"
       ]
     }
@@ -411,24 +171,28 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profile data. Includes denormalized 'totalBlogsCount' and 'publishedBlogsCount' for public author profiles. Authorized for read by anyone, write by the user themselves.",
+          "description": "Stores user profile data. Each user can only read/write their own document, based on matching `request.auth.uid` with `userId` in the path.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user."
+              "description": "The unique identifier of the user, typically `request.auth.uid`."
             }
           ]
         }
       },
       {
-        "path": "/blogs/{blogId}",
+        "path": "/users/{userId}/blogs/{blogId}",
         "definition": {
           "entityName": "blog",
           "schema": {
             "$ref": "#/backend/entities/Blog"
           },
-          "description": "Main collection for all blog posts, including drafts and published content. The 'userId' (owner) is stored in the document for authorization. Read access is granted if the blog is published or if the requesting user is the owner. Write access is restricted to the owner.",
+          "description": "Stores private blog posts (e.g., drafts or unpublished content) owned by a specific user. Only the `userId` in the path (matching `request.auth.uid`) can create, read, update, or delete these documents. When `isPublished` becomes true, a denormalized copy is created/updated in `/public_blogs/{blogId}`.",
           "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the blog's author, matching `request.auth.uid`."
+            },
             {
               "name": "blogId",
               "description": "The unique identifier of the blog post."
@@ -437,49 +201,33 @@
         }
       },
       {
-        "path": "/public_blogs_feed/{blogId}",
+        "path": "/public_blogs/{blogId}",
         "definition": {
           "entityName": "blog",
           "schema": {
             "$ref": "#/backend/entities/Blog"
           },
-          "description": "A denormalized, public-facing index of *only published* blog posts. This collection contains fields like 'authorId', 'authorName', 'likeCount', 'commentCount', and 'tags' for efficient querying and public feed generation without requiring 'get()' calls for authorization. All documents in this collection are publicly readable.",
+          "description": "Stores publicly published blog posts. This collection is read-only for all users (authenticated and unauthenticated) and is populated by copying/updating data from `/users/{userId}/blogs/{blogId}` when a blog's `isPublished` status is true. Includes denormalized `userId` (author ID), `likeCount`, and `commentCount` to support public feed and blog detail views efficiently without requiring `get()` calls in rules or client-side aggregation.",
           "params": [
             {
               "name": "blogId",
-              "description": "The unique identifier of the blog post, mirroring the main blog ID."
+              "description": "The unique identifier of the published blog post."
             }
           ]
         }
       },
       {
-        "path": "/tags/{tagId}",
-        "definition": {
-          "entityName": "tag",
-          "schema": {
-            "$ref": "#/backend/entities/Tag"
-          },
-          "description": "Stores unique blog tags/categories. Primarily read-only for all users, with write access typically restricted to system processes or administrators.",
-          "params": [
-            {
-              "name": "tagId",
-              "description": "The unique identifier of the tag."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/blogs/{blogId}/comments/{commentId}",
+        "path": "/public_blogs/{blogId}/comments/{commentId}",
         "definition": {
           "entityName": "comment",
           "schema": {
             "$ref": "#/backend/entities/Comment"
           },
-          "description": "Comments nested under their respective blog posts. Each comment document includes 'userId' (the commenter's ID) for ownership checks. Anyone can read comments; authenticated users can create comments; comment owners can delete their own comments.",
+          "description": "Stores comments for a specific public blog post. All users can read comments on public blogs. Authenticated users can create comments. Includes denormalized `blogId` (from parent) and `userId` (commenter ID) for robust authorization and data retrieval.",
           "params": [
             {
               "name": "blogId",
-              "description": "The unique identifier of the parent blog post."
+              "description": "The unique identifier of the blog post the comment belongs to."
             },
             {
               "name": "commentId",
@@ -489,94 +237,26 @@
         }
       },
       {
-        "path": "/likes/{likeId}",
+        "path": "/users/{userId}/likes/{blogId}",
         "definition": {
           "entityName": "like",
           "schema": {
             "$ref": "#/backend/entities/Like"
           },
-          "description": "Records individual user 'likes' for blog posts. Documents include 'userId' and 'blogId'. Used to track who liked what. Backend ensures uniqueness. Authorized users can create a like; the user who created the like can delete it. Read access for individual likes is restricted or often unused by clients, with aggregated counts being denormalized.",
-          "params": [
-            {
-              "name": "likeId",
-              "description": "The unique identifier of the like entry."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/bookmarks/{bookmarkId}",
-        "definition": {
-          "entityName": "bookmark",
-          "schema": {
-            "$ref": "#/backend/entities/Bookmark"
-          },
-          "description": "Stores blog posts bookmarked by a specific user. This is a private collection, with read/write access restricted to the 'userId' found in the path.",
+          "description": "Stores a user's like for a specific blog post. The document ID (`blogId`) ensures that a user can only like a given post once, directly implementing the unique constraint. The `userId` in the path must match `request.auth.uid` for a user to create or delete their own likes.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user who owns the bookmark."
+              "description": "The unique identifier of the user who liked the post, matching `request.auth.uid`."
             },
-            {
-              "name": "bookmarkId",
-              "description": "The unique identifier of the bookmark entry."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/blog_analytics/{blogId}",
-        "definition": {
-          "entityName": "BlogAnalytics",
-          "schema": {
-            "$ref": "#/backend/entities/BlogAnalytics"
-          },
-          "description": "Aggregated analytics data for each blog post (e.g., total views, likes, comments). Includes 'ownerId' (denormalized from the Blog entity) for authorization. Read access is restricted to the blog owner. Write access is exclusively for backend systems via background jobs.",
-          "params": [
             {
               "name": "blogId",
-              "description": "The unique identifier of the blog post for which analytics are stored."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/views/{viewId}",
-        "definition": {
-          "entityName": "view",
-          "schema": {
-            "$ref": "#/backend/entities/View"
-          },
-          "description": "Raw records of blog views, containing 'blogId', optional 'userId', and 'viewedAt'. Primarily intended for backend processing and aggregation into 'blog_analytics'. Direct client read access is typically denied, and write access is either restricted to authenticated users (for reporting their own views) or to backend systems.",
-          "params": [
-            {
-              "name": "viewId",
-              "description": "The unique identifier for a specific view event."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{recipientId}/notifications/{notificationId}",
-        "definition": {
-          "entityName": "notification",
-          "schema": {
-            "$ref": "#/backend/entities/Notification"
-          },
-          "description": "Personalized notifications for each user. Nested under the recipient's user ID. Read and write (e.g., marking as read) access is restricted to the 'recipientId' found in the path. Notification creation is handled by backend systems.",
-          "params": [
-            {
-              "name": "recipientId",
-              "description": "The unique identifier of the user receiving the notification."
-            },
-            {
-              "name": "notificationId",
-              "description": "The unique identifier of the notification."
+              "description": "The unique identifier of the blog post that was liked. This also serves as the document ID to enforce one like per user per blog."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to adhere strictly to the core design principles of Authorization Independence, Structural Segregation, and Query as Permission (QAPs) to ensure a secure, scalable, and debuggable blog platform.Authorization Independence is achieved primarily through strategic denormalization. For instance, the `/public_blogs_feed/{blogId}` collection stores a denormalized version of blog data, including `authorId`, `authorName`, `likeCount`, `commentCount`, and `tags`. This allows public feed rules to grant read access (`allow read: if true;`) without requiring costly and complex `get()` calls to parent or related documents for authorization checks. Similarly, `/blog_analytics/{blogId}` documents denormalize `ownerId`, enabling direct owner-based read authorization for analytics. For nested collections like `/blogs/{blogId}/comments/{commentId}`, the `userId` of the commenter is explicitly stored within the comment document, making ownership checks (`request.auth.uid == resource.data.userId`) straightforward and independent.Structural Segregation is applied by creating distinct collections for data with different security postures. The `/public_blogs_feed` collection serves only published blogs, making its security rules simple and broadly permissive for read operations. In contrast, the main `/blogs/{blogId}` collection, which can contain drafts, enforces stricter ownership-based rules for write operations and combines ownership with `isPublished` status for read access. User-specific private data such as bookmarks and notifications are organized under `/users/{userId}/...` paths, directly leveraging path-based ownership for strong security.QAPs are fully supported. The `/public_blogs_feed` collection allows efficient and secure retrieval of public blog posts, as all documents within it are inherently authorized for public read access. For user-specific data like bookmarks or notifications, querying `users/{userId}/bookmarks` or `users/{recipientId}/notifications` automatically filters results by the authenticated user's ID, thereby eliminating the need for server-side filtering or complex Firestore rule logic. For a user's own blogs (including drafts), querying `/blogs` with a `where('userId', '==', request.auth.uid)` clause is a QAP-compliant operation that efficiently returns only the user's content."
+    "reasoning": "The Firestore structure is designed to meet the core principles of Authorization Independence, Structural Segregation, and QAPs (Rules are not Filters), ensuring a secure, scalable, and debuggable backend for the PlatformStream blog application. \n\n**Authorization Independence via Denormalization:**\n1.  **User-Owned Blogs (`/users/{userId}/blogs/{blogId}`):** These documents include `userId` in their path, which directly matches `request.auth.uid`. This eliminates the need for `get()` calls in security rules to verify ownership. Rules can simply compare `request.auth.uid` with the `{userId}` wildcard in the path.\n2.  **Public Blogs (`/public_blogs/{blogId}`):** This collection is a denormalized copy of published blog posts. It includes `userId` (the author's ID), `likeCount`, and `commentCount` directly within each blog document. This means that public feed queries and individual public blog views do not need to perform `get()` operations on parent documents or aggregate counts from subcollections (Likes/Comments). All necessary data for display and basic authorization (e.g., displaying author info) is present in the document itself.\n3.  **Likes (`/users/{userId}/likes/{blogId}`):** By using the `blogId` as the document ID within a user-specific subcollection, each `like` document implicitly contains the `userId` in its path. This design enforces uniqueness (a user can only like a blog once) and allows authorization rules to simply check `request.auth.uid == userId` from the path, avoiding any `get()` operations.\n4.  **Comments (`/public_blogs/{blogId}/comments/{commentId}`):** These documents store the `userId` of the commenter directly. Since they are nested under publicly accessible blog posts, read access is granted broadly, and write access requires `request.auth.uid` to match the `userId` being written, or simply `request.auth.uid != null` for any authenticated user to comment. No parent `get()` calls are needed for comment-specific authorization.\n\n**Structural Segregation & QAPs (Rules are not Filters):**\n1.  **Segregation of Public and Private Blogs:** The most critical segregation is between user-managed private blogs (`/users/{userId}/blogs/{blogId}`) and publicly accessible published blogs (`/public_blogs/{blogId}`).\n    *   `/users/{userId}/blogs/{blogId}`: Contains all blog posts, including drafts. Security rules for this collection restrict read/write access solely to the `userId` that matches the path. This ensures users can only manage their own content securely. `list` operations (QAPs) here will only return a user's own blogs, fulfilling the requirement without rules acting as filters.\n    *   `/public_blogs/{blogId}`: Contains *only* published blog posts. Security rules grant broad read access to this collection for both authenticated and unauthenticated users. This design directly supports the Public Feed and Public Blog Access requirements. When a client requests `GET /public/feed`, they query this collection directly. Since it *only* contains published content, the rules don't need to filter by `isPublished == true`; they simply allow reads. This upholds the QAPs principle by ensuring the data's security posture is homogeneous and the collection's contents inherently meet the access criteria.\n2.  **User-Specific Likes (`/users/{userId}/likes/{blogId}`):** This structure naturally filters a user's likes by `userId` in the path, ensuring that `list` operations for a specific user's likes return only their own data.\n3.  **Nested Comments (`/public_blogs/{blogId}/comments/{commentId}`):** Comments are nested directly under `public_blogs`. This means `list` operations to retrieve comments for a given blog post are inherently restricted to comments for that specific blog, without needing complex rule filtering. The homogeneous security posture (read-access to comments on public blogs) further simplifies rules and ensures QAPs are met."
   }
 }
