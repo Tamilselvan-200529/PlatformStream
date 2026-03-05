@@ -12,12 +12,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { LogIn, Loader2, Info } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const router = useRouter();
   const auth = useAuth();
   const firestore = useFirestore();
 
@@ -37,8 +35,8 @@ export default function LoginPage() {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         user = userCredential.user;
       } catch (authError: any) {
-        // Prototype mode: Auto-register if user doesn't exist
-        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential' || authError.code === 'auth/invalid-email') {
+        // Prototype mode: Auto-register if user doesn't exist or credentials fail
+        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential' || authError.code === 'auth/wrong-password') {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           user = newUserCredential.user;
         } else {
@@ -47,10 +45,7 @@ export default function LoginPage() {
       }
 
       if (user) {
-        // 1. Set server-side session immediately
-        await createSessionAction(user.uid);
-
-        // 2. Sync profile to Firestore (Non-blocking to prevent UI lag)
+        // 1. Sync profile to Firestore (Non-blocking)
         const userRef = doc(firestore, 'users', user.uid);
         setDocumentNonBlocking(userRef, {
           id: user.uid,
@@ -59,8 +54,11 @@ export default function LoginPage() {
           createdAt: new Date().toISOString()
         }, { merge: true });
 
-        // 3. Fast redirect to dashboard
-        router.replace('/dashboard');
+        // 2. Set server-side session
+        await createSessionAction(user.uid);
+
+        // 3. Force hard redirect to ensure cookies are picked up in preview environment
+        window.location.href = '/dashboard';
       }
     } catch (err: any) {
       console.error(err);

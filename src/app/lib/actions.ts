@@ -11,8 +11,7 @@ import { setSession, logout } from './auth';
 
 export async function createSessionAction(userId: string) {
   await setSession(userId);
-  // Revalidate the root to ensure navbar updates immediately
-  revalidatePath('/', 'layout');
+  // Only revalidate the specific path needed, or skip for faster redirect
   return { success: true };
 }
 

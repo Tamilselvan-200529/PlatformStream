@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { initializeFirebase } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { createSessionAction } from '@/app/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,13 +12,12 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { UserPlus, Loader2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const router = useRouter();
-  const { auth } = initializeFirebase();
+  const auth = useAuth();
+  const firestore = useFirestore();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,13 +34,23 @@ export default function RegisterPage() {
       const user = userCredential.user;
       
       await updateProfile(user, { displayName: name });
+
+      // 1. Sync profile to Firestore (Non-blocking)
+      const userRef = doc(firestore, 'users', user.uid);
+      setDocumentNonBlocking(userRef, {
+        id: user.uid,
+        email: user.email,
+        name: name,
+        createdAt: new Date().toISOString()
+      }, { merge: true });
       
-      // Set session on server
-      await createSessionAction(user.uid, email, name);
+      // 2. Set session on server
+      await createSessionAction(user.uid);
       
-      router.push('/dashboard');
-      router.refresh();
+      // 3. Force hard redirect
+      window.location.href = '/dashboard';
     } catch (err: any) {
+      console.error(err);
       setError(err.message);
       setLoading(false);
     }
@@ -70,6 +81,7 @@ export default function RegisterPage() {
                 type="text" 
                 placeholder="John Doe" 
                 required 
+                disabled={loading}
                 className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
               />
             </div>
@@ -81,6 +93,7 @@ export default function RegisterPage() {
                 type="email" 
                 placeholder="name@example.com" 
                 required 
+                disabled={loading}
                 className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
               />
             </div>
@@ -91,6 +104,7 @@ export default function RegisterPage() {
                 name="password" 
                 type="password" 
                 required 
+                disabled={loading}
                 className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
               />
             </div>
@@ -98,7 +112,7 @@ export default function RegisterPage() {
           <CardFooter className="flex flex-col space-y-4 pt-4 pb-8">
             <Button 
               type="submit" 
-              className="w-full h-12 text-lg font-bold gap-2" 
+              className="w-full h-12 text-lg font-bold gap-2 shadow-lg shadow-primary/20" 
               disabled={loading}
             >
               {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <UserPlus className="h-5 w-5" />}
@@ -106,7 +120,7 @@ export default function RegisterPage() {
             </Button>
             <p className="text-sm text-center text-muted-foreground">
               Already have an account? {' '}
-              <Link href="/login" className="text-primary font-bold hover:underline">
+              <Link href="/login" className="text-primary font-bold hover:underline transition-colors">
                 Sign in
               </Link>
             </p>
