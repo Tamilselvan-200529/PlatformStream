@@ -22,7 +22,7 @@ export default function LoginPage() {
   const { user: currentUser, isUserLoading } = useUser();
   const router = useRouter();
 
-  // Redirect if already logged in
+  // Redirect if already logged in - using a stable effect
   useEffect(() => {
     if (currentUser && !isUserLoading) {
       router.replace('/dashboard');
@@ -47,8 +47,8 @@ export default function LoginPage() {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         user = userCredential.user;
       } catch (authError: any) {
-        // Prototype mode: Auto-register if user doesn't exist or credentials fail
-        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential' || authError.code === 'auth/wrong-password') {
+        // Prototype mode: Auto-register if user doesn't exist
+        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           user = newUserCredential.user;
         } else {
@@ -69,8 +69,8 @@ export default function LoginPage() {
         // 2. Set server-side session
         await createSessionAction(user.uid);
 
-        // 3. Force hard redirect to ensure cookies are picked up
-        window.location.href = '/dashboard';
+        // 3. Force navigation after session is established
+        router.push('/dashboard');
       }
     } catch (err: any) {
       console.error(err);

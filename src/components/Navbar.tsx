@@ -12,8 +12,12 @@ export function Navbar() {
   const pathname = usePathname();
   const { user, isUserLoading } = useUser();
 
-  // Use the authenticated user's name or email, falling back to a default character
-  const userInitial = (user?.displayName || user?.email || 'U').charAt(0).toUpperCase();
+  // Safely get the user's initial for the avatar
+  const getUserInitial = () => {
+    if (!user) return 'U';
+    const name = user.displayName || user.email || '';
+    return name.charAt(0).toUpperCase() || 'U';
+  };
 
   return (
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -42,7 +46,6 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           
-          {/* While loading, we show a simplified state to prevent blinking */}
           {isUserLoading ? (
             <div className="h-8 w-8 rounded-full bg-slate-100 animate-pulse" />
           ) : user ? (
@@ -58,7 +61,7 @@ export function Navbar() {
                 </Button>
               </Link>
               <div className="h-8 w-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-bold border-2 border-background shadow-sm">
-                {userInitial}
+                {getUserInitial()}
               </div>
             </>
           ) : (
