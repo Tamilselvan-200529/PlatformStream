@@ -1,44 +1,80 @@
-import { getSession } from '@/app/lib/auth';
-import { initializeFirebase } from '@/firebase';
-import { collection, query, where, getDocs, doc, getDoc, updateDoc, increment } from 'firebase/firestore';
+'use client';
+
+import { use, useEffect, useState } from 'react';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where, doc, updateDoc, increment } from 'firebase/firestore';
 import { Navbar } from '@/components/Navbar';
 import { format } from 'date-fns';
-import { Heart, MessageSquare, ArrowLeft, Share2, Clock, Trash2, Edit3, Eye } from 'lucide-react';
+import { Heart, MessageSquare, ArrowLeft, Share2, Clock, Trash2, Edit3, Eye, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, useRouter } from 'next/navigation';
 import { CommentSection } from '@/components/CommentSection';
 import { LikeAction } from '@/components/LikeAction';
-import { deleteBlog } from '@/app/lib/actions';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Blog, User } from '@/app/lib/db';
 
-export default async function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const user = await getSession();
-  const { firestore } = initializeFirebase();
+export default function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
+  const router = useRouter();
+  const { user: currentUser } = useUser();
+  const firestore = useFirestore();
+  const [hasIncremented, setHasIncremented] = useState(false);
 
-  // Fetch blog by slug from published_blogs
-  const blogsQuery = query(collection(firestore, 'published_blogs'), where('slug', '==', slug));
-  const blogsSnap = await getDocs(blogsQuery);
-  
-  if (blogsSnap.empty) notFound();
-  
-  const blog = { ...blogsSnap.docs[0].data(), id: blogsSnap.docs[0].id } as Blog;
+  // 1. Fetch Blog by Slug
+  const blogQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'published_blogs'), where('slug', '==', slug));
+  }, [firestore, slug]);
 
-  // Fetch Author Profile
-  const authorSnap = await getDoc(doc(firestore, 'users', blog.userId));
-  const author = authorSnap.exists() ? authorSnap.data() as User : null;
+  const { data: blogDocs, isLoading: blogLoading } = useCollection<Blog>(blogQuery);
+  const blog = blogDocs?.[0] || null;
 
-  // Increment views (Server-side tracking)
-  await updateDoc(doc(firestore, 'published_blogs', blog.id), {
-    views: increment(1)
-  }).catch(() => {});
+  // 2. Fetch Author Profile
+  const authorRef = useMemoFirebase(() => {
+    if (!firestore || !blog) return null;
+    return doc(firestore, 'users', blog.userId);
+  }, [firestore, blog]);
 
-  const isOwner = user?.id === blog.userId;
+  const [author, setAuthor] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (!blog || hasIncremented || !firestore) return;
+    
+    // Server-side rules might block this if not owner, so we ignore errors
+    updateDoc(doc(firestore, 'published_blogs', blog.id), {
+      views: increment(1)
+    }).catch(() => {});
+    
+    setHasIncremented(true);
+  }, [blog, hasIncremented, firestore]);
+
+  async function handleDelete() {
+    if (!blog || !firestore || !currentUser) return;
+    if (!confirm('Are you sure you want to delete this post?')) return;
+    
+    // Delete from both places (non-blocking)
+    deleteDocumentNonBlocking(doc(firestore, 'users', blog.userId, 'draft_blogs', blog.id));
+    deleteDocumentNonBlocking(doc(firestore, 'published_blogs', blog.id));
+    
+    router.push('/feed');
+  }
+
+  if (blogLoading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!blog && !blogLoading) notFound();
+
+  const isOwner = currentUser?.uid === blog?.userId;
 
   return (
     <div className="min-h-screen bg-white">
-      <Navbar user={user} />
+      <Navbar user={currentUser} />
       
       <article className="pb-24">
         {/* Header Section */}
@@ -57,12 +93,15 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
                       Edit
                     </Button>
                   </Link>
-                  <form action={async () => { 'use server'; await deleteBlog(blog.id); }}>
-                    <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/5 hover:text-destructive gap-2">
-                      <Trash2 className="h-4 w-4" />
-                      Delete
-                    </Button>
-                  </form>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="text-destructive hover:bg-destructive/5 hover:text-destructive gap-2"
+                    onClick={handleDelete}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete
+                  </Button>
                 </div>
               )}
             </div>
@@ -73,10 +112,10 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
               <div className="flex flex-wrap items-center gap-6 pt-4 border-t border-slate-200">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
-                    {author?.name.charAt(0) || blog.authorName?.charAt(0) || 'W'}
+                    {blog.authorName?.charAt(0) || 'W'}
                   </div>
                   <div>
-                    <p className="font-bold text-sm text-slate-900">{author?.name || blog.authorName || 'Writer'}</p>
+                    <p className="font-bold text-sm text-slate-900">{blog.authorName || 'Writer'}</p>
                     <p className="text-xs text-slate-500">{format(new Date(blog.createdAt), 'MMMM d, yyyy')}</p>
                   </div>
                 </div>
@@ -135,7 +174,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
               <MessageSquare className="h-6 w-6 text-accent" />
               <h2 className="text-3xl font-black text-slate-900">Conversations</h2>
             </div>
-            <CommentSection blogId={blog.id} comments={[]} user={user} />
+            <CommentSection blogId={blog.id} comments={[]} user={currentUser} />
           </div>
         </div>
       </article>

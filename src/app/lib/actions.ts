@@ -7,7 +7,7 @@ import { setSession, logout } from './auth';
 /**
  * SESSION ACTIONS
  * These actions only manage the server-side cookie.
- * Database initialization for user profiles is now handled on the client.
+ * Firebase logic is strictly client-side to maintain authentication context.
  */
 
 export async function createSessionAction(userId: string) {

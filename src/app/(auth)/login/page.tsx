@@ -45,7 +45,7 @@ export default function LoginPage() {
       }
 
       if (user) {
-        // 1. Ensure profile exists in Firestore (Client-side write)
+        // 1. Ensure profile exists in Firestore (Client-side write ensures rule compliance)
         const userRef = doc(firestore, 'users', user.uid);
         const userSnap = await getDoc(userRef);
         
@@ -53,20 +53,21 @@ export default function LoginPage() {
           await setDoc(userRef, {
             id: user.uid,
             email: user.email,
-            name: user.displayName || email.split('@')[0],
+            name: email.split('@')[0],
             createdAt: new Date().toISOString()
           });
         }
 
-        // 2. Set session on server (Cookie only)
+        // 2. Set session on server (Secure cookie)
         await createSessionAction(user.uid);
         
-        // 3. Redirect
+        // 3. Force redirect and refresh
         router.push('/dashboard');
         router.refresh();
       }
     } catch (err: any) {
-      setError(err.message);
+      console.error(err);
+      setError(err.message || 'Authentication failed. Please check your credentials.');
       setLoading(false);
     }
   }
