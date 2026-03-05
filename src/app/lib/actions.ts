@@ -11,7 +11,6 @@ import { setSession, logout } from './auth';
 
 export async function createSessionAction(userId: string) {
   await setSession(userId);
-  // Only revalidate the specific path needed, or skip for faster redirect
   return { success: true };
 }
 
@@ -27,8 +26,7 @@ export async function signOutAction() {
  */
 
 export async function revalidateDashboardAction() {
-  revalidatePath('/dashboard');
-  revalidatePath('/dashboard/blogs');
+  revalidatePath('/dashboard', 'layout');
   revalidatePath('/feed');
 }
 

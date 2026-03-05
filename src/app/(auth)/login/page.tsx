@@ -53,6 +53,7 @@ export default function LoginPage() {
       }
 
       if (user) {
+        // 1. Sync profile to Firestore (Non-blocking)
         const userRef = doc(firestore, 'users', user.uid);
         setDocumentNonBlocking(userRef, {
           id: user.uid,
@@ -61,8 +62,10 @@ export default function LoginPage() {
           createdAt: new Date().toISOString()
         }, { merge: true });
 
+        // 2. Establish server session
         await createSessionAction(user.uid);
-        // Using window.location to break out of any potential auth re-render loops
+        
+        // 3. Force hard redirect to ensure cookies are sent and dashboard layout doesn't loop
         window.location.href = '/dashboard';
       }
     } catch (err: any) {
