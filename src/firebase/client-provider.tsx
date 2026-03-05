@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, type ReactNode } from 'react';
+import React, { useMemo, type ReactNode, useEffect, useState } from 'react';
 import { FirebaseProvider } from '@/firebase/provider';
 import { initializeFirebase } from '@/firebase';
 
@@ -9,21 +9,20 @@ interface FirebaseClientProviderProps {
 }
 
 export function FirebaseClientProvider({ children }: FirebaseClientProviderProps) {
-  // We initialize only when the code is running in a browser environment
-  const firebaseServices = useMemo(() => {
-    if (typeof window === 'undefined') return null;
-    return initializeFirebase();
-  }, []);
+  // Use state to hold services so they persist across re-renders
+  const [services, setServices] = useState<any>(null);
 
-  if (!firebaseServices) {
-    return <>{children}</>;
-  }
+  useEffect(() => {
+    // Initialize only on the client
+    const initialized = initializeFirebase();
+    setServices(initialized);
+  }, []);
 
   return (
     <FirebaseProvider
-      firebaseApp={firebaseServices.firebaseApp}
-      auth={firebaseServices.auth}
-      firestore={firebaseServices.firestore}
+      firebaseApp={services?.firebaseApp}
+      auth={services?.auth}
+      firestore={services?.firestore}
     >
       {children}
     </FirebaseProvider>

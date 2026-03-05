@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useAuth, useFirestore } from '@/firebase';
+import { useState, useEffect } from 'react';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -12,15 +12,27 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { LogIn, Loader2, Info } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const auth = useAuth();
   const firestore = useFirestore();
+  const { user: currentUser, isUserLoading } = useUser();
+  const router = useRouter();
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (currentUser && !isUserLoading) {
+      router.replace('/dashboard');
+    }
+  }, [currentUser, isUserLoading, router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!auth || !firestore) return;
+    
     setLoading(true);
     setError('');
     
@@ -57,7 +69,7 @@ export default function LoginPage() {
         // 2. Set server-side session
         await createSessionAction(user.uid);
 
-        // 3. Force hard redirect to ensure cookies are picked up in preview environment
+        // 3. Force hard redirect to ensure cookies are picked up
         window.location.href = '/dashboard';
       }
     } catch (err: any) {
@@ -92,7 +104,7 @@ export default function LoginPage() {
                 type="email" 
                 placeholder="name@example.com" 
                 required 
-                disabled={loading}
+                disabled={loading || !auth}
                 className="bg-slate-50 h-12 border-slate-200" 
               />
             </div>
@@ -103,7 +115,7 @@ export default function LoginPage() {
                 name="password" 
                 type="password" 
                 required 
-                disabled={loading}
+                disabled={loading || !auth}
                 className="bg-slate-50 h-12 border-slate-200" 
               />
             </div>
@@ -113,7 +125,7 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 pt-4 pb-8">
-            <Button type="submit" className="w-full h-12 text-lg font-bold gap-2 shadow-lg shadow-primary/20" disabled={loading}>
+            <Button type="submit" className="w-full h-12 text-lg font-bold gap-2 shadow-lg shadow-primary/20" disabled={loading || !auth}>
               {loading ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" />
