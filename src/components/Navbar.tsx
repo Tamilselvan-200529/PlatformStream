@@ -8,12 +8,12 @@ import { LayoutDashboard, Rss, LogIn, UserPlus, Bell } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { useUser } from '@/firebase';
 
-export function Navbar({ user: sessionUserId }: { user: any }) {
+export function Navbar() {
   const pathname = usePathname();
-  const { user: authUser } = useUser();
+  const { user, isUserLoading } = useUser();
 
   // Use the authenticated user's name or email, falling back to a default character
-  const userInitial = (authUser?.displayName || authUser?.email || 'U').charAt(0).toUpperCase();
+  const userInitial = (user?.displayName || user?.email || 'U').charAt(0).toUpperCase();
 
   return (
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -41,9 +41,13 @@ export function Navbar({ user: sessionUserId }: { user: any }) {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          {sessionUserId ? (
+          
+          {/* While loading, we show a simplified state to prevent blinking */}
+          {isUserLoading ? (
+            <div className="h-8 w-8 rounded-full bg-slate-100 animate-pulse" />
+          ) : user ? (
             <>
-              <Button variant="ghost" size="icon" className="relative">
+              <Button variant="ghost" size="icon" className="relative hidden sm:flex">
                 <Bell className="h-5 w-5" />
                 <span className="absolute top-2 right-2 h-2 w-2 bg-destructive rounded-full" />
               </Button>
@@ -66,7 +70,7 @@ export function Navbar({ user: sessionUserId }: { user: any }) {
                 </Button>
               </Link>
               <Link href="/register">
-                <Button size="sm" className="gap-2">
+                <Button size="sm" className="gap-2 hidden sm:flex">
                   <UserPlus className="h-4 w-4" />
                   Join
                 </Button>

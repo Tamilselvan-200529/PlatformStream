@@ -1,9 +1,9 @@
 'use client';
 
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { query, collection, where, orderBy, limit } from 'firebase/firestore';
+import { query, collection, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { FileText, Heart, MessageSquare, TrendingUp, Sparkles, Loader2, ArrowRight } from 'lucide-react';
+import { FileText, Heart, TrendingUp, Sparkles, Loader2, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Blog } from '@/app/lib/db';
@@ -12,8 +12,6 @@ export default function DashboardPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
 
-  // Fetch User's Blogs (Drafts and Published are handled in their own paths usually, 
-  // but for the overview we look at the user's private drafts collection)
   const userBlogsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(
@@ -24,10 +22,11 @@ export default function DashboardPage() {
 
   const { data: blogs, isLoading: blogsLoading } = useCollection<Blog>(userBlogsQuery);
 
-  if (isUserLoading || blogsLoading) {
+  // Instead of a full-page loader that causes blinking, we show a smoother state
+  if (isUserLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <Loader2 className="h-8 w-8 animate-spin text-primary/40" />
       </div>
     );
   }
@@ -36,8 +35,6 @@ export default function DashboardPage() {
 
   const totalPosts = blogs?.length || 0;
   const totalViews = blogs?.reduce((acc, b) => acc + (b.views || 0), 0) || 0;
-  // In a real app, likes/comments would be calculated via cloud functions or separate analytics docs.
-  // Here we show aggregate stats from the docs we have.
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -61,7 +58,7 @@ export default function DashboardPage() {
             <FileText className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black">{totalPosts}</div>
+            <div className="text-3xl font-black">{blogsLoading ? '...' : totalPosts}</div>
             <p className="text-xs text-slate-400 mt-1">Shared with the world</p>
           </CardContent>
         </Card>
@@ -71,7 +68,7 @@ export default function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-accent" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-black">{totalViews}</div>
+            <div className="text-3xl font-black">{blogsLoading ? '...' : totalViews}</div>
             <p className="text-xs text-slate-400 mt-1">Reader interactions</p>
           </CardContent>
         </Card>
@@ -92,7 +89,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-black text-white">
-              {totalPosts > 0 ? (totalViews / totalPosts).toFixed(1) : 0}
+              {blogsLoading ? '...' : (totalPosts > 0 ? (totalViews / totalPosts).toFixed(1) : 0)}
             </div>
             <p className="text-xs opacity-80 text-white mt-1">Views per post</p>
           </CardContent>
@@ -105,7 +102,11 @@ export default function DashboardPage() {
             <CardTitle className="text-lg font-black">Recent Stories</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {!blogs || blogs.length === 0 ? (
+            {blogsLoading ? (
+              <div className="flex justify-center py-12">
+                <Loader2 className="h-6 w-6 animate-spin text-slate-200" />
+              </div>
+            ) : !blogs || blogs.length === 0 ? (
               <div className="text-center py-12 space-y-4">
                 <p className="text-slate-500 italic">You haven't published anything yet.</p>
                 <Link href="/dashboard/blogs/new">
@@ -141,7 +142,7 @@ export default function DashboardPage() {
             <div className="p-4 rounded-xl bg-accent/10 border border-accent/20">
               <p className="text-xs font-bold text-accent-foreground uppercase tracking-wider mb-1">AI Optimized</p>
               <p className="text-sm leading-relaxed text-slate-700">
-                Your posts with AI summaries see 35% higher engagement. Keep publishing to improve the model!
+                Your posts with AI summaries see higher engagement. Keep publishing to improve the model!
               </p>
             </div>
             <div className="p-4 rounded-xl bg-primary/10 border border-primary/20">

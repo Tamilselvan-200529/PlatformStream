@@ -1,16 +1,12 @@
 import { Navbar } from '@/components/Navbar';
-import { getSession } from './lib/auth';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowRight, Zap, Shield, Users, Sparkles } from 'lucide-react';
-import Image from 'next/image';
 
 export default async function Home() {
-  const user = await getSession();
-
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar user={user} />
+      <Navbar />
       
       <main className="flex-grow">
         {/* Hero Section */}
