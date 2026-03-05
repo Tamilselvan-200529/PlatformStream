@@ -12,7 +12,6 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { LogIn, Loader2, Info } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
@@ -20,14 +19,13 @@ export default function LoginPage() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { user: currentUser, isUserLoading } = useUser();
-  const router = useRouter();
 
-  // Redirect if already logged in - using a stable effect
+  // Redirect if already logged in - using a full reload to ensure server session is synced
   useEffect(() => {
     if (currentUser && !isUserLoading) {
-      router.replace('/dashboard');
+      window.location.href = '/dashboard';
     }
-  }, [currentUser, isUserLoading, router]);
+  }, [currentUser, isUserLoading]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,11 +41,9 @@ export default function LoginPage() {
     try {
       let user;
       try {
-        // Attempt login
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         user = userCredential.user;
       } catch (authError: any) {
-        // Prototype mode: Auto-register if user doesn't exist
         if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           user = newUserCredential.user;
@@ -57,7 +53,6 @@ export default function LoginPage() {
       }
 
       if (user) {
-        // 1. Sync profile to Firestore (Non-blocking)
         const userRef = doc(firestore, 'users', user.uid);
         setDocumentNonBlocking(userRef, {
           id: user.uid,
@@ -66,11 +61,9 @@ export default function LoginPage() {
           createdAt: new Date().toISOString()
         }, { merge: true });
 
-        // 2. Set server-side session
         await createSessionAction(user.uid);
-
-        // 3. Force navigation after session is established
-        router.push('/dashboard');
+        // Using window.location to break out of any potential auth re-render loops
+        window.location.href = '/dashboard';
       }
     } catch (err: any) {
       console.error(err);

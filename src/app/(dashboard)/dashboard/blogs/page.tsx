@@ -1,7 +1,7 @@
 'use client';
 
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { query, collection, orderBy } from 'firebase/firestore';
+import { query, collection, orderBy, doc } from 'firebase/firestore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -119,5 +119,3 @@ export default function MyBlogsPage() {
     </div>
   );
 }
-
-import { doc } from 'firebase/firestore';
