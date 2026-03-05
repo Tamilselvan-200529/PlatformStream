@@ -39,6 +39,8 @@ export interface Like {
 export interface Comment {
   id: string;
   userId: string;
+  userName: string;
+  userAvatar?: string;
   blogId: string;
   content: string;
   createdAt: string;
@@ -50,10 +52,3 @@ export interface Bookmark {
   blogId: string;
   createdAt: string;
 }
-
-/**
- * PRODUCTION MIGRATION:
- * We no longer use a local 'db' object. All data is fetched via 
- * Firestore SDK or Hooks (useCollection, useDoc).
- * This file now serves as the source of truth for TypeScript interfaces.
- */

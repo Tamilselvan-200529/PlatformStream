@@ -12,7 +12,7 @@ import { notFound, useRouter } from 'next/navigation';
 import { CommentSection } from '@/components/CommentSection';
 import { LikeAction } from '@/components/LikeAction';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { Blog, User } from '@/app/lib/db';
+import type { Blog } from '@/app/lib/db';
 
 export default function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -30,19 +30,12 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
   const { data: blogDocs, isLoading: blogLoading } = useCollection<Blog>(blogQuery);
   const blog = blogDocs?.[0] || null;
 
-  // 2. Fetch Author Profile
-  const authorRef = useMemoFirebase(() => {
-    if (!firestore || !blog) return null;
-    return doc(firestore, 'users', blog.userId);
-  }, [firestore, blog]);
-
-  const [author, setAuthor] = useState<User | null>(null);
-
   useEffect(() => {
     if (!blog || hasIncremented || !firestore) return;
     
-    // Server-side rules might block this if not owner, so we ignore errors
-    updateDoc(doc(firestore, 'published_blogs', blog.id), {
+    // Increment view count
+    const blogRef = doc(firestore, 'published_blogs', blog.id);
+    updateDoc(blogRef, {
       views: increment(1)
     }).catch(() => {});
     
@@ -53,7 +46,6 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
     if (!blog || !firestore || !currentUser) return;
     if (!confirm('Are you sure you want to delete this post?')) return;
     
-    // Delete from both places (non-blocking)
     deleteDocumentNonBlocking(doc(firestore, 'users', blog.userId, 'draft_blogs', blog.id));
     deleteDocumentNonBlocking(doc(firestore, 'published_blogs', blog.id));
     
@@ -77,7 +69,6 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
       <Navbar user={currentUser} />
       
       <article className="pb-24">
-        {/* Header Section */}
         <header className="bg-slate-50 py-20 mb-12 border-b">
           <div className="container mx-auto px-4 max-w-4xl">
             <div className="flex items-center justify-between mb-8">
@@ -138,7 +129,6 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
           </div>
         </header>
 
-        {/* Content Section */}
         <div className="container mx-auto px-4 max-w-4xl">
           {blog.summary && (
             <div className="p-6 rounded-2xl bg-accent/5 border border-accent/20 mb-12">
@@ -168,13 +158,8 @@ export default function BlogDetailPage({ params }: { params: Promise<{ slug: str
             </div>
           </div>
 
-          {/* Comment Section placeholder */}
-          <div className="mt-24 space-y-12">
-            <div className="flex items-center gap-3">
-              <MessageSquare className="h-6 w-6 text-accent" />
-              <h2 className="text-3xl font-black text-slate-900">Conversations</h2>
-            </div>
-            <CommentSection blogId={blog.id} comments={[]} user={currentUser} />
+          <div className="mt-24">
+            <CommentSection blogId={blog.id} user={currentUser} />
           </div>
         </div>
       </article>
