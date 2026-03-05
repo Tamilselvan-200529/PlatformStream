@@ -12,11 +12,11 @@ export function Navbar() {
   const pathname = usePathname();
   const { user, isUserLoading } = useUser();
 
-  // Safely get the user's initial for the avatar
+  // Defensive helper for user initials
   const getUserInitial = () => {
-    if (!user) return 'U';
-    const name = user.displayName || user.email || '';
-    return name.charAt(0).toUpperCase() || 'U';
+    if (!user) return '?';
+    const identifier = user.displayName || user.email || 'User';
+    return identifier.charAt(0).toUpperCase();
   };
 
   return (

@@ -20,7 +20,7 @@ export default function LoginPage() {
   const firestore = useFirestore();
   const { user: currentUser, isUserLoading } = useUser();
 
-  // Redirect if already logged in - using a full reload to ensure server session is synced
+  // Optimized redirect: use a hard reload to ensure cookies and server session are perfectly synced
   useEffect(() => {
     if (currentUser && !isUserLoading) {
       window.location.href = '/dashboard';
@@ -44,7 +44,8 @@ export default function LoginPage() {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         user = userCredential.user;
       } catch (authError: any) {
-        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
+        // Auto-register convenience for prototyping
+        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential' || authError.code === 'auth/invalid-email') {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           user = newUserCredential.user;
         } else {
@@ -65,7 +66,7 @@ export default function LoginPage() {
         // 2. Establish server session
         await createSessionAction(user.uid);
         
-        // 3. Force hard redirect to ensure cookies are sent and dashboard layout doesn't loop
+        // 3. Force a hard redirect to ensure the middleware and layouts pick up the new session cookie
         window.location.href = '/dashboard';
       }
     } catch (err: any) {

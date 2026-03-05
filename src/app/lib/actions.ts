@@ -6,7 +6,8 @@ import { setSession, logout } from './auth';
 
 /**
  * SESSION ACTIONS
- * These actions manage the server-side cookie.
+ * These actions manage the server-side cookie only.
+ * Authentication logic should remain on the client.
  */
 
 export async function createSessionAction(userId: string) {
@@ -16,6 +17,7 @@ export async function createSessionAction(userId: string) {
 
 export async function signOutAction() {
   await logout();
+  // Ensure the entire app tree is aware the session is gone
   revalidatePath('/', 'layout');
   redirect('/login');
 }

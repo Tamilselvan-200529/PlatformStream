@@ -71,9 +71,11 @@ export default function EditBlogPage({ params }: { params: Promise<{ id: string 
     };
 
     try {
+      // 1. Update Private Draft
       const draftRef = doc(firestore, 'users', user.uid, 'draft_blogs', id);
       updateDocumentNonBlocking(draftRef, updateData);
 
+      // 2. Handle Public Visibility
       const publishedRef = doc(firestore, 'published_blogs', id);
       if (isPublished) {
         setDocumentNonBlocking(publishedRef, updateData, { merge: true });
