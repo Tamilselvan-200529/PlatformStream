@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { initializeFirebase } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { createSessionAction } from '@/app/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +17,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
-  const { auth } = initializeFirebase();
+  const auth = useAuth();
+  const firestore = useFirestore();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,7 +35,6 @@ export default function LoginPage() {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         user = userCredential.user;
       } catch (authError: any) {
-        // Prototype Mode: Auto-register if user doesn't exist
         if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           user = newUserCredential.user;
@@ -43,8 +44,21 @@ export default function LoginPage() {
       }
 
       if (user) {
+        // Ensure profile exists in Firestore (Client-side write to respect Security Rules)
+        const userRef = doc(firestore, 'users', user.uid);
+        const userSnap = await getDoc(userRef);
+        
+        if (!userSnap.exists()) {
+          await setDoc(userRef, {
+            id: user.uid,
+            email: user.email,
+            name: user.displayName || 'Creator',
+            createdAt: new Date().toISOString()
+          });
+        }
+
         // Set session on server
-        await createSessionAction(user.uid, user.email!, user.displayName || 'Creator');
+        await createSessionAction(user.uid);
         router.push('/dashboard');
         router.refresh();
       }
@@ -67,57 +81,30 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-4 pt-4">
             {error && (
-              <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-lg font-medium border border-destructive/20 text-center animate-in fade-in zoom-in-95 duration-200">
+              <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-lg font-medium border border-destructive/20 text-center">
                 {error}
               </div>
             )}
             <div className="space-y-2">
               <Label htmlFor="email">Email address</Label>
-              <Input 
-                id="email" 
-                name="email" 
-                type="email" 
-                placeholder="name@example.com" 
-                required 
-                onChange={() => setError('')}
-                className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
-              />
+              <Input id="email" name="email" type="email" placeholder="name@example.com" required className="bg-slate-50" />
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-              </div>
-              <Input 
-                id="password" 
-                name="password" 
-                type="password" 
-                required 
-                onChange={() => setError('')}
-                className="bg-slate-50 border-slate-200 focus:bg-white transition-all"
-              />
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" name="password" type="password" required className="bg-slate-50" />
             </div>
-
             <div className="mt-4 p-3 rounded-lg bg-blue-50 border border-blue-100 flex gap-3 text-xs text-blue-700">
               <Info className="h-4 w-4 flex-shrink-0" />
-              <p>
-                <strong>Prototyping Mode:</strong> Any email you enter will be registered automatically if it doesn't exist. Try <code>demo@rival.io</code> with <code>password</code>.
-              </p>
+              <p>Prototyping Mode: Any email will be registered automatically.</p>
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 pt-4 pb-8">
-            <Button 
-              type="submit" 
-              className="w-full h-12 text-lg font-bold gap-2" 
-              disabled={loading}
-            >
+            <Button type="submit" className="w-full h-12 text-lg font-bold gap-2" disabled={loading}>
               {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
               Sign In
             </Button>
             <p className="text-sm text-center text-muted-foreground">
-              Don't have an account? {' '}
-              <Link href="/register" className="text-primary font-bold hover:underline">
-                Create account
-              </Link>
+              Don't have an account? <Link href="/register" className="text-primary font-bold hover:underline">Create account</Link>
             </p>
           </CardFooter>
         </form>
