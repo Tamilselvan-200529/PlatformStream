@@ -1,7 +1,11 @@
+/**
+ * @fileOverview Data entity definitions for the PlatformStream blog platform.
+ * These interfaces match the Firestore schema defined in backend.json.
+ */
+
 export interface User {
   id: string;
   email: string;
-  passwordHash: string;
   name: string;
   bio?: string;
   avatarUrl?: string;
@@ -11,6 +15,7 @@ export interface User {
 export interface Blog {
   id: string;
   userId: string;
+  authorName?: string;
   title: string;
   slug: string;
   content: string;
@@ -18,6 +23,8 @@ export interface Blog {
   tags: string[];
   isPublished: boolean;
   views: number;
+  likesCount?: number;
+  commentsCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,73 +51,9 @@ export interface Bookmark {
   createdAt: string;
 }
 
-export interface Notification {
-  id: string;
-  userId: string; // The person being notified
-  type: 'like' | 'comment';
-  fromUserId: string;
-  blogId: string;
-  isRead: boolean;
-  createdAt: string;
-}
-
-// In-memory store to simulate PostgreSQL + Prisma
-class MockDB {
-  users: User[] = [];
-  blogs: Blog[] = [];
-  likes: Like[] = [];
-  comments: Comment[] = [];
-  bookmarks: Bookmark[] = [];
-  notifications: Notification[] = [];
-
-  constructor() {
-    // Initial data for demo
-    const demoUser: User = {
-      id: 'u1',
-      email: 'demo@rival.io',
-      name: 'Demo User',
-      bio: 'Tech enthusiast and full-stack developer.',
-      passwordHash: 'password',
-      createdAt: new Date().toISOString()
-    };
-    this.users.push(demoUser);
-
-    const demoBlog: Blog = {
-      id: 'b1',
-      userId: 'u1',
-      title: 'The Future of Professional Blogging',
-      slug: 'the-future-of-professional-blogging',
-      content: 'Blogging has evolved into a powerful tool for professional growth. This article explores how modern platforms empower creators with AI and secure sharing...',
-      isPublished: true,
-      tags: ['Technology', 'AI'],
-      views: 1240,
-      summary: 'An exploration of modern blogging trends and professional growth.',
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      updatedAt: new Date(Date.now() - 86400000).toISOString()
-    };
-    this.blogs.push(demoBlog);
-
-    this.comments.push({
-      id: 'c1',
-      userId: 'u1',
-      blogId: 'b1',
-      content: 'Insightful read! Looking forward to more.',
-      createdAt: new Date().toISOString()
-    });
-
-    this.likes.push({
-      id: 'l1',
-      userId: 'u1',
-      blogId: 'b1',
-      createdAt: new Date().toISOString()
-    });
-  }
-}
-
-const globalForDb = global as unknown as { mockDb: MockDB };
-
-if (!globalForDb.mockDb) {
-  globalForDb.mockDb = new MockDB();
-}
-
-export const db = globalForDb.mockDb;
+/**
+ * PRODUCTION MIGRATION:
+ * We no longer use a local 'db' object. All data is fetched via 
+ * Firestore SDK or Hooks (useCollection, useDoc).
+ * This file now serves as the source of truth for TypeScript interfaces.
+ */

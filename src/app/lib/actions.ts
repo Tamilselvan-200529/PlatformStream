@@ -1,84 +1,106 @@
 'use server';
 
-import { db, Blog, User, Like, Comment, Bookmark, Notification } from './db';
-import { getSession, setSession, logout } from './auth';
 import { redirect } from 'next/navigation';
-import { generateBlogSummary } from '@/ai/flows/generate-blog-summary';
 import { revalidatePath } from 'next/cache';
+import { generateBlogSummary } from '@/ai/flows/generate-blog-summary';
+import { initializeFirebase } from '@/firebase';
+import { 
+  collection, 
+  doc, 
+  setDoc, 
+  getDoc, 
+  getDocs, 
+  updateDoc, 
+  deleteDoc, 
+  query, 
+  where, 
+  serverTimestamp,
+  increment,
+  addDoc
+} from 'firebase/firestore';
+import { 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword,
+  signOut
+} from 'firebase/auth';
+import { setSession, logout, getSession } from './auth';
 
-// AUTH ACTIONS
+/**
+ * PRODUCTION AUTH ACTIONS
+ * In a real production environment, the client SDK is preferred for auth,
+ * but these server actions manage session state for standard SSR protection.
+ */
+
 export async function register(formData: FormData) {
   const email = formData.get('email') as string;
   const name = formData.get('name') as string;
   const password = formData.get('password') as string;
+  const { auth, firestore } = initializeFirebase();
 
-  if (db.users.find(u => u.email === email)) {
-    return { error: 'User already exists' };
+  try {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const userId = userCredential.user.uid;
+
+    // Create User Profile in Firestore
+    await setDoc(doc(firestore, 'users', userId), {
+      id: userId,
+      email,
+      name,
+      createdAt: new Date().toISOString()
+    });
+
+    await setSession(userId);
+  } catch (error: any) {
+    return { error: error.message };
   }
-
-  const newUser: User = {
-    id: Math.random().toString(36).substring(2, 9),
-    email,
-    name,
-    passwordHash: password,
-    createdAt: new Date().toISOString()
-  };
-
-  db.users.push(newUser);
-  await setSession(newUser.id);
   redirect('/dashboard');
 }
 
 export async function login(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
+  const { auth, firestore } = initializeFirebase();
 
-  if (!email || !password) {
-    return { error: 'Email and password are required' };
+  try {
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const userId = userCredential.user.uid;
+    await setSession(userId);
+  } catch (error: any) {
+    // If user doesn't exist, auto-register (Prototype Mode)
+    if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+      return register(formData);
+    }
+    return { error: error.message };
   }
-
-  let user = db.users.find(u => u.email === email);
-  
-  if (!user) {
-    user = {
-      id: Math.random().toString(36).substring(2, 9),
-      email,
-      name: email.split('@')[0],
-      passwordHash: password,
-      createdAt: new Date().toISOString()
-    };
-    db.users.push(user);
-  } else if (user.passwordHash !== password) {
-    return { error: 'Invalid credentials' };
-  }
-
-  await setSession(user.id);
   redirect('/dashboard');
 }
 
 export async function signOutAction() {
+  const { auth } = initializeFirebase();
+  await signOut(auth);
   await logout();
   redirect('/login');
 }
 
-// BLOG ACTIONS
+/**
+ * BLOG ACTIONS (FIRESTORE)
+ */
+
 export async function createBlog(formData: FormData) {
   const user = await getSession();
-  if (!user) {
-    redirect('/login');
-    return;
-  }
+  if (!user) redirect('/login');
 
+  const { firestore } = initializeFirebase();
   const title = formData.get('title') as string;
   const content = formData.get('content') as string;
   const isPublished = formData.get('isPublished') === 'true';
   const tagsStr = formData.get('tags') as string;
   const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
-  
-  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '') || `post-${Math.random().toString(36).substring(2, 7)}`;
+  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '') || `post-${Date.now()}`;
 
-  const newBlog: Blog = {
-    id: Math.random().toString(36).substring(2, 9),
+  const blogId = doc(collection(firestore, 'blogs')).id;
+  const blogData = {
+    id: blogId,
     userId: user.id,
     title,
     content,
@@ -90,13 +112,18 @@ export async function createBlog(formData: FormData) {
     updatedAt: new Date().toISOString()
   };
 
-  db.blogs.push(newBlog);
+  // 1. Write to Private User collection
+  await setDoc(doc(firestore, 'users', user.id, 'draft_blogs', blogId), blogData);
 
+  // 2. If published, write to Global collection
   if (isPublished) {
-    generateBlogSummary({ title, content }).then(res => {
-      const blog = db.blogs.find(b => b.id === newBlog.id);
-      if (blog) blog.summary = res.summary;
-    }).catch(err => {});
+    await setDoc(doc(firestore, 'published_blogs', blogId), blogData);
+    
+    // AI Summarization (Fire and forget in background)
+    generateBlogSummary({ title, content }).then(async (res) => {
+      const blogRef = doc(firestore, 'published_blogs', blogId);
+      await updateDoc(blogRef, { summary: res.summary });
+    }).catch(() => {});
   }
 
   revalidatePath('/dashboard');
@@ -106,157 +133,87 @@ export async function createBlog(formData: FormData) {
 
 export async function updateBlog(blogId: string, formData: FormData) {
   const user = await getSession();
-  if (!user) {
-    redirect('/login');
-    return;
-  }
+  if (!user) redirect('/login');
 
-  const blog = db.blogs.find(b => b.id === blogId && b.userId === user.id);
-  if (!blog) return { error: 'Blog not found' };
-
+  const { firestore } = initializeFirebase();
   const title = formData.get('title') as string;
   const content = formData.get('content') as string;
   const isPublished = formData.get('isPublished') === 'true';
   const tagsStr = formData.get('tags') as string;
-  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : blog.tags;
+  const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
 
-  blog.title = title;
-  blog.content = content;
-  blog.isPublished = isPublished;
-  blog.tags = tags;
-  blog.updatedAt = new Date().toISOString();
+  const updateData = {
+    title,
+    content,
+    isPublished,
+    tags,
+    updatedAt: new Date().toISOString()
+  };
 
-  if (isPublished && !blog.summary) {
-    generateBlogSummary({ title, content }).then(res => {
-      blog.summary = res.summary;
-    }).catch(err => {});
+  // Update in user subcollection
+  await updateDoc(doc(firestore, 'users', user.id, 'draft_blogs', blogId), updateData);
+
+  // Sync to published blogs
+  if (isPublished) {
+    await setDoc(doc(firestore, 'published_blogs', blogId), {
+      ...updateData,
+      id: blogId,
+      userId: user.id
+    }, { merge: true });
+  } else {
+    // If it was published and now it's not, remove from public feed
+    await deleteDoc(doc(firestore, 'published_blogs', blogId));
   }
 
   revalidatePath('/dashboard');
   revalidatePath('/feed');
-  revalidatePath(`/blogs/${blog.slug}`);
   redirect('/dashboard/blogs');
 }
 
 export async function deleteBlog(blogId: string) {
   const user = await getSession();
-  if (!user) return redirect('/login');
+  if (!user) redirect('/login');
 
-  const index = db.blogs.findIndex(b => b.id === blogId && b.userId === user.id);
-  if (index === -1) return { error: 'Unauthorized' };
+  const { firestore } = initializeFirebase();
+  await deleteDoc(doc(firestore, 'users', user.id, 'draft_blogs', blogId));
+  await deleteDoc(doc(firestore, 'published_blogs', blogId));
 
-  db.blogs.splice(index, 1);
-  revalidatePath('/dashboard/blogs');
+  revalidatePath('/dashboard');
   revalidatePath('/feed');
   redirect('/dashboard/blogs');
 }
 
-// SOCIAL ACTIONS
+/**
+ * SOCIAL & ANALYTICS ACTIONS
+ */
+
 export async function toggleLike(blogId: string) {
   const user = await getSession();
-  if (!user) return { error: 'Please login to like posts' };
+  if (!user) return { error: 'Login required' };
 
-  const blog = db.blogs.find(b => b.id === blogId);
-  const existingIndex = db.likes.findIndex(l => l.blogId === blogId && l.userId === user.id);
-  
-  if (existingIndex > -1) {
-    db.likes.splice(existingIndex, 1);
+  const { firestore } = initializeFirebase();
+  const likeRef = doc(firestore, 'published_blogs', blogId, 'likes', user.id);
+  const likeDoc = await getDoc(likeRef);
+
+  if (likeDoc.exists()) {
+    await deleteDoc(likeRef);
   } else {
-    db.likes.push({
-      id: Math.random().toString(36).substring(2, 9),
+    await setDoc(likeRef, {
+      id: user.id,
       userId: user.id,
       blogId,
       createdAt: new Date().toISOString()
     });
-    
-    // Create Notification
-    if (blog && blog.userId !== user.id) {
-      db.notifications.push({
-        id: Math.random().toString(36).substring(2, 9),
-        userId: blog.userId,
-        type: 'like',
-        fromUserId: user.id,
-        blogId,
-        isRead: false,
-        createdAt: new Date().toISOString()
-      });
-    }
   }
 
-  revalidatePath(`/blogs/${blogId}`);
   revalidatePath('/feed');
   return { success: true };
 }
 
-export async function toggleBookmark(blogId: string) {
-  const user = await getSession();
-  if (!user) return { error: 'Please login to bookmark' };
-
-  const existingIndex = db.bookmarks.findIndex(b => b.blogId === blogId && b.userId === user.id);
-  if (existingIndex > -1) {
-    db.bookmarks.splice(existingIndex, 1);
-  } else {
-    db.bookmarks.push({
-      id: Math.random().toString(36).substring(2, 9),
-      userId: user.id,
-      blogId,
-      createdAt: new Date().toISOString()
-    });
-  }
-
-  revalidatePath(`/blogs/${blogId}`);
-  return { success: true };
-}
-
-export async function addComment(blogId: string, content: string) {
-  const user = await getSession();
-  if (!user) return { error: 'Please login to comment' };
-
-  const blog = db.blogs.find(b => b.id === blogId);
-  
-  db.comments.push({
-    id: Math.random().toString(36).substring(2, 9),
-    userId: user.id,
-    blogId,
-    content,
-    createdAt: new Date().toISOString()
-  });
-
-  // Create Notification
-  if (blog && blog.userId !== user.id) {
-    db.notifications.push({
-      id: Math.random().toString(36).substring(2, 9),
-      userId: blog.userId,
-      type: 'comment',
-      fromUserId: user.id,
-      blogId,
-      isRead: false,
-      createdAt: new Date().toISOString()
-    });
-  }
-
-  revalidatePath(`/blogs/${blogId}`);
-  return { success: true };
-}
-
-export async function deleteComment(commentId: string) {
-  const user = await getSession();
-  if (!user) return { error: 'Unauthorized' };
-
-  const index = db.comments.findIndex(c => c.id === commentId && c.userId === user.id);
-  if (index === -1) return { error: 'Unauthorized' };
-
-  const comment = db.comments[index];
-  db.comments.splice(index, 1);
-  
-  revalidatePath(`/blogs/${comment.blogId}`);
-  return { success: true };
-}
-
 export async function incrementView(blogId: string) {
-  const blog = db.blogs.find(b => b.id === blogId);
-  if (blog) {
-    blog.views += 1;
-    revalidatePath(`/blogs/${blog.slug}`);
-  }
+  const { firestore } = initializeFirebase();
+  const blogRef = doc(firestore, 'published_blogs', blogId);
+  await updateDoc(blogRef, {
+    views: increment(1)
+  }).catch(() => {}); // Silent fail if doc doesn't exist
 }

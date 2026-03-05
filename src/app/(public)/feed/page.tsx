@@ -1,39 +1,47 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { db } from '@/app/lib/db';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Navbar } from '@/components/Navbar';
 import { BlogCard } from '@/components/BlogCard';
-import { Sparkles, TrendingUp, Search, Tag as TagIcon } from 'lucide-react';
+import { Sparkles, TrendingUp, Search, Tag as TagIcon, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 
 export default function FeedPage() {
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  
-  const publishedBlogs = useMemo(() => 
-    db.blogs
-      .filter(b => b.isPublished)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    []
-  );
+  const firestore = useFirestore();
+
+  const blogsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(
+      collection(firestore, 'published_blogs'),
+      orderBy('createdAt', 'desc')
+    );
+  }, [firestore]);
+
+  const { data: blogs, isLoading } = useCollection(blogsQuery);
 
   const filteredBlogs = useMemo(() => {
-    return publishedBlogs.filter(blog => {
+    if (!blogs) return [];
+    return blogs.filter(blog => {
       const matchesSearch = blog.title.toLowerCase().includes(search.toLowerCase()) || 
                             blog.content.toLowerCase().includes(search.toLowerCase());
-      const matchesTag = !selectedTag || blog.tags.includes(selectedTag);
+      const matchesTag = !selectedTag || (blog.tags && blog.tags.includes(selectedTag));
       return matchesSearch && matchesTag;
     });
-  }, [publishedBlogs, search, selectedTag]);
+  }, [blogs, search, selectedTag]);
 
-  // Extract all unique tags
   const allTags = useMemo(() => {
+    if (!blogs) return [];
     const tags = new Set<string>();
-    publishedBlogs.forEach(blog => blog.tags.forEach(t => tags.add(t)));
+    blogs.forEach(blog => {
+      if (blog.tags) blog.tags.forEach((t: string) => tags.add(t));
+    });
     return Array.from(tags).sort();
-  }, [publishedBlogs]);
+  }, [blogs]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors">
@@ -85,32 +93,34 @@ export default function FeedPage() {
           </div>
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {filteredBlogs.length === 0 ? (
-            <div className="col-span-full py-32 text-center space-y-4">
-              <div className="h-24 w-24 rounded-full bg-slate-100 dark:bg-slate-900 flex items-center justify-center mx-auto text-slate-300">
-                <TrendingUp className="h-12 w-12" />
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-32 space-y-4 text-slate-400">
+            <Loader2 className="h-12 w-12 animate-spin" />
+            <p className="font-medium">Refreshing stream...</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {filteredBlogs.length === 0 ? (
+              <div className="col-span-full py-32 text-center space-y-4">
+                <div className="h-24 w-24 rounded-full bg-slate-100 dark:bg-slate-900 flex items-center justify-center mx-auto text-slate-300">
+                  <TrendingUp className="h-12 w-12" />
+                </div>
+                <h2 className="text-3xl font-black text-slate-800 dark:text-slate-200">The stream is quiet...</h2>
+                <p className="text-slate-500 max-w-sm mx-auto">Try a different search term or check back later for new professional insights.</p>
               </div>
-              <h2 className="text-3xl font-black text-slate-800 dark:text-slate-200">The stream is quiet...</h2>
-              <p className="text-slate-500 max-w-sm mx-auto">Try a different search term or check back later for new professional insights.</p>
-            </div>
-          ) : (
-            filteredBlogs.map(blog => {
-              const author = db.users.find(u => u.id === blog.userId);
-              const likeCount = db.likes.filter(l => l.blogId === blog.id).length;
-              const commentCount = db.comments.filter(c => c.blogId === blog.id).length;
-              return (
+            ) : (
+              filteredBlogs.map(blog => (
                 <BlogCard 
                   key={blog.id} 
                   blog={blog} 
-                  author={author} 
-                  likeCount={likeCount} 
-                  commentCount={commentCount} 
+                  author={{ name: blog.authorName || 'Writer' }}
+                  likeCount={0} 
+                  commentCount={0} 
                 />
-              );
-            })
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        )}
       </main>
     </div>
   );

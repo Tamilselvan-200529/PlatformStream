@@ -1,29 +1,38 @@
-import { use } from 'react';
-import { db } from '@/app/lib/db';
 import { getSession } from '@/app/lib/auth';
+import { initializeFirebase } from '@/firebase';
+import { collection, query, where, getDocs, doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { Navbar } from '@/components/Navbar';
 import { format } from 'date-fns';
-import { Heart, MessageSquare, ArrowLeft, Share2, Clock, Trash2, Edit3 } from 'lucide-react';
+import { Heart, MessageSquare, ArrowLeft, Share2, Clock, Trash2, Edit3, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CommentSection } from '@/components/CommentSection';
 import { LikeAction } from '@/components/LikeAction';
 import { deleteBlog } from '@/app/lib/actions';
+import { Blog, User } from '@/app/lib/db';
 
 export default async function BlogDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const user = await getSession();
-  const blog = db.blogs.find(b => b.slug === slug && b.isPublished);
+  const { firestore } = initializeFirebase();
 
-  if (!blog) notFound();
+  // Fetch blog by slug from published_blogs
+  const blogsQuery = query(collection(firestore, 'published_blogs'), where('slug', '==', slug));
+  const blogsSnap = await getDocs(blogsQuery);
+  
+  if (blogsSnap.empty) notFound();
+  
+  const blog = { ...blogsSnap.docs[0].data(), id: blogsSnap.docs[0].id } as Blog;
 
-  const author = db.users.find(u => u.id === blog.userId);
-  const likes = db.likes.filter(l => l.blogId === blog.id);
-  const hasLiked = user ? likes.some(l => l.userId === user.id) : false;
-  const comments = db.comments
-    .filter(c => c.blogId === blog.id)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  // Fetch Author Profile
+  const authorSnap = await getDoc(doc(firestore, 'users', blog.userId));
+  const author = authorSnap.exists() ? authorSnap.data() as User : null;
+
+  // Increment views (Server-side tracking)
+  await updateDoc(doc(firestore, 'published_blogs', blog.id), {
+    views: increment(1)
+  }).catch(() => {});
 
   const isOwner = user?.id === blog.userId;
 
@@ -64,17 +73,21 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
               <div className="flex flex-wrap items-center gap-6 pt-4 border-t border-slate-200">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
-                    {author?.name.charAt(0)}
+                    {author?.name.charAt(0) || blog.authorName?.charAt(0) || 'W'}
                   </div>
                   <div>
-                    <p className="font-bold text-sm text-slate-900">{author?.name}</p>
+                    <p className="font-bold text-sm text-slate-900">{author?.name || blog.authorName || 'Writer'}</p>
                     <p className="text-xs text-slate-500">{format(new Date(blog.createdAt), 'MMMM d, yyyy')}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-6 text-slate-400 ml-auto">
                   <span className="flex items-center gap-1 text-sm">
+                    <Eye className="h-4 w-4" />
+                    {blog.views || 0} views
+                  </span>
+                  <span className="flex items-center gap-1 text-sm">
                     <Clock className="h-4 w-4" />
-                    8 min read
+                    {Math.ceil(blog.content.split(' ').length / 200)} min read
                   </span>
                   <Button variant="ghost" size="sm" className="gap-2">
                     <Share2 className="h-4 w-4" />
@@ -97,32 +110,32 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
             </div>
           )}
 
-          <div className="prose prose-lg prose-slate max-w-none text-slate-700 leading-relaxed space-y-6 text-lg">
-            {blog.content.split('\n').map((para, i) => (
-              <p key={i}>{para}</p>
-            ))}
+          <div className="prose prose-lg prose-slate max-w-none text-slate-700 leading-relaxed space-y-6 text-lg whitespace-pre-wrap">
+            {blog.content}
           </div>
 
           <div className="mt-20 pt-12 border-t flex items-center justify-between">
-            <LikeAction blogId={blog.id} initialLikes={likes.length} hasLiked={hasLiked} />
+            <LikeAction blogId={blog.id} initialLikes={0} hasLiked={false} />
             
             <div className="flex items-center gap-4">
-              <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Share this story</p>
+              <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Tags</p>
               <div className="flex gap-2">
-                <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer hover:bg-primary hover:text-white transition-colors">
-                  <Share2 className="h-4 w-4" />
-                </div>
+                {blog.tags?.map(tag => (
+                  <span key={tag} className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+                    #{tag}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Comment Section */}
+          {/* Comment Section placeholder */}
           <div className="mt-24 space-y-12">
             <div className="flex items-center gap-3">
               <MessageSquare className="h-6 w-6 text-accent" />
-              <h2 className="text-3xl font-black text-slate-900">Conversations ({comments.length})</h2>
+              <h2 className="text-3xl font-black text-slate-900">Conversations</h2>
             </div>
-            <CommentSection blogId={blog.id} comments={comments} user={user} />
+            <CommentSection blogId={blog.id} comments={[]} user={user} />
           </div>
         </div>
       </article>

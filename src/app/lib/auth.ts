@@ -1,14 +1,32 @@
 import { cookies } from 'next/headers';
-import { db, User } from './db';
+import { initializeFirebase } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import type { User } from './db';
 
 const SESSION_COOKIE = 'rival_session';
 
+/**
+ * Server-side session retrieval.
+ * Uses Firestore to verify the session exists and fetch fresh user data.
+ */
 export async function getSession(): Promise<User | null> {
   const cookieStore = await cookies();
   const userId = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!userId) return null;
   
-  return db.users.find(u => u.id === userId) || null;
+  if (!userId) return null;
+
+  try {
+    const { firestore } = initializeFirebase();
+    const userDoc = await getDoc(doc(firestore, 'users', userId));
+    
+    if (userDoc.exists()) {
+      return userDoc.data() as User;
+    }
+    return null;
+  } catch (error) {
+    console.error('Error fetching session:', error);
+    return null;
+  }
 }
 
 export async function setSession(userId: string) {
