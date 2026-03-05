@@ -1,17 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { login } from '@/app/lib/actions';
+import { initializeFirebase } from '@/firebase';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { createSessionAction } from '@/app/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { LogIn, Loader2, Info } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const router = useRouter();
+  const { auth } = initializeFirebase();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,10 +24,32 @@ export default function LoginPage() {
     setError('');
     
     const formData = new FormData(e.currentTarget);
-    const result = await login(formData);
-    
-    if (result?.error) {
-      setError(result.error);
+    const email = formData.get('email') as string;
+    const password = formData.get('password') as string;
+
+    try {
+      let user;
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        user = userCredential.user;
+      } catch (authError: any) {
+        // Prototype Mode: Auto-register if user doesn't exist
+        if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
+          const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
+          user = newUserCredential.user;
+        } else {
+          throw authError;
+        }
+      }
+
+      if (user) {
+        // Set session on server
+        await createSessionAction(user.uid, user.email!, user.displayName || 'Creator');
+        router.push('/dashboard');
+        router.refresh();
+      }
+    } catch (err: any) {
+      setError(err.message);
       setLoading(false);
     }
   }

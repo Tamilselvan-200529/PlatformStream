@@ -1,17 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { register } from '@/app/lib/actions';
+import { initializeFirebase } from '@/firebase';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createSessionAction } from '@/app/lib/actions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { UserPlus, Loader2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const router = useRouter();
+  const { auth } = initializeFirebase();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,10 +24,23 @@ export default function RegisterPage() {
     setError('');
     
     const formData = new FormData(e.currentTarget);
-    const result = await register(formData);
-    
-    if (result?.error) {
-      setError(result.error);
+    const email = formData.get('email') as string;
+    const password = formData.get('password') as string;
+    const name = formData.get('name') as string;
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      
+      await updateProfile(user, { displayName: name });
+      
+      // Set session on server
+      await createSessionAction(user.uid, email, name);
+      
+      router.push('/dashboard');
+      router.refresh();
+    } catch (err: any) {
+      setError(err.message);
       setLoading(false);
     }
   }

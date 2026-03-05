@@ -9,75 +9,38 @@ import {
   doc, 
   setDoc, 
   getDoc, 
-  getDocs, 
   updateDoc, 
   deleteDoc, 
-  query, 
-  where, 
-  serverTimestamp,
-  increment,
-  addDoc
+  increment
 } from 'firebase/firestore';
-import { 
-  signInWithEmailAndPassword, 
-  createUserWithEmailAndPassword,
-  signOut
-} from 'firebase/auth';
-import { setSession, logout, getSession } from './auth';
+import { setSession, logout } from './auth';
 
 /**
  * PRODUCTION AUTH ACTIONS
- * In a real production environment, the client SDK is preferred for auth,
- * but these server actions manage session state for standard SSR protection.
+ * These actions manage the session state after client-side authentication.
  */
 
-export async function register(formData: FormData) {
-  const email = formData.get('email') as string;
-  const name = formData.get('name') as string;
-  const password = formData.get('password') as string;
-  const { auth, firestore } = initializeFirebase();
-
-  try {
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    const userId = userCredential.user.uid;
-
-    // Create User Profile in Firestore
-    await setDoc(doc(firestore, 'users', userId), {
+export async function createSessionAction(userId: string, email: string, name: string) {
+  const { firestore } = initializeFirebase();
+  
+  // Ensure user profile exists in Firestore
+  const userRef = doc(firestore, 'users', userId);
+  const userSnap = await getDoc(userRef);
+  
+  if (!userSnap.exists()) {
+    await setDoc(userRef, {
       id: userId,
       email,
       name,
       createdAt: new Date().toISOString()
     });
-
-    await setSession(userId);
-  } catch (error: any) {
-    return { error: error.message };
   }
-  redirect('/dashboard');
-}
 
-export async function login(formData: FormData) {
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
-  const { auth, firestore } = initializeFirebase();
-
-  try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    const userId = userCredential.user.uid;
-    await setSession(userId);
-  } catch (error: any) {
-    // If user doesn't exist, auto-register (Prototype Mode)
-    if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
-      return register(formData);
-    }
-    return { error: error.message };
-  }
-  redirect('/dashboard');
+  await setSession(userId);
+  return { success: true };
 }
 
 export async function signOutAction() {
-  const { auth } = initializeFirebase();
-  await signOut(auth);
   await logout();
   redirect('/login');
 }
@@ -87,10 +50,13 @@ export async function signOutAction() {
  */
 
 export async function createBlog(formData: FormData) {
+  const { auth, firestore } = initializeFirebase();
+  // We use the firestore instance to verify the session or get the user
+  // In this prototype, we rely on the session cookie set previously
+  const { getSession } = await import('./auth');
   const user = await getSession();
   if (!user) redirect('/login');
 
-  const { firestore } = initializeFirebase();
   const title = formData.get('title') as string;
   const content = formData.get('content') as string;
   const isPublished = formData.get('isPublished') === 'true';
@@ -119,7 +85,7 @@ export async function createBlog(formData: FormData) {
   if (isPublished) {
     await setDoc(doc(firestore, 'published_blogs', blogId), blogData);
     
-    // AI Summarization (Fire and forget in background)
+    // AI Summarization
     generateBlogSummary({ title, content }).then(async (res) => {
       const blogRef = doc(firestore, 'published_blogs', blogId);
       await updateDoc(blogRef, { summary: res.summary });
@@ -132,6 +98,7 @@ export async function createBlog(formData: FormData) {
 }
 
 export async function updateBlog(blogId: string, formData: FormData) {
+  const { getSession } = await import('./auth');
   const user = await getSession();
   if (!user) redirect('/login');
 
@@ -142,7 +109,7 @@ export async function updateBlog(blogId: string, formData: FormData) {
   const tagsStr = formData.get('tags') as string;
   const tags = tagsStr ? tagsStr.split(',').map(t => t.trim()).filter(Boolean) : [];
 
-  const updateData = {
+  const updateData: any = {
     title,
     content,
     isPublished,
@@ -150,10 +117,8 @@ export async function updateBlog(blogId: string, formData: FormData) {
     updatedAt: new Date().toISOString()
   };
 
-  // Update in user subcollection
   await updateDoc(doc(firestore, 'users', user.id, 'draft_blogs', blogId), updateData);
 
-  // Sync to published blogs
   if (isPublished) {
     await setDoc(doc(firestore, 'published_blogs', blogId), {
       ...updateData,
@@ -161,7 +126,6 @@ export async function updateBlog(blogId: string, formData: FormData) {
       userId: user.id
     }, { merge: true });
   } else {
-    // If it was published and now it's not, remove from public feed
     await deleteDoc(doc(firestore, 'published_blogs', blogId));
   }
 
@@ -171,6 +135,7 @@ export async function updateBlog(blogId: string, formData: FormData) {
 }
 
 export async function deleteBlog(blogId: string) {
+  const { getSession } = await import('./auth');
   const user = await getSession();
   if (!user) redirect('/login');
 
@@ -183,11 +148,8 @@ export async function deleteBlog(blogId: string) {
   redirect('/dashboard/blogs');
 }
 
-/**
- * SOCIAL & ANALYTICS ACTIONS
- */
-
 export async function toggleLike(blogId: string) {
+  const { getSession } = await import('./auth');
   const user = await getSession();
   if (!user) return { error: 'Login required' };
 
@@ -208,12 +170,4 @@ export async function toggleLike(blogId: string) {
 
   revalidatePath('/feed');
   return { success: true };
-}
-
-export async function incrementView(blogId: string) {
-  const { firestore } = initializeFirebase();
-  const blogRef = doc(firestore, 'published_blogs', blogId);
-  await updateDoc(blogRef, {
-    views: increment(1)
-  }).catch(() => {}); // Silent fail if doc doesn't exist
 }
