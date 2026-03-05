@@ -6,9 +6,14 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { LayoutDashboard, Rss, LogIn, UserPlus, Bell } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { useUser } from '@/firebase';
 
-export function Navbar({ user }: { user: any }) {
+export function Navbar({ user: sessionUserId }: { user: any }) {
   const pathname = usePathname();
+  const { user: authUser } = useUser();
+
+  // Use the authenticated user's name or email, falling back to a default character
+  const userInitial = (authUser?.displayName || authUser?.email || 'U').charAt(0).toUpperCase();
 
   return (
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -36,7 +41,7 @@ export function Navbar({ user }: { user: any }) {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          {user ? (
+          {sessionUserId ? (
             <>
               <Button variant="ghost" size="icon" className="relative">
                 <Bell className="h-5 w-5" />
@@ -49,7 +54,7 @@ export function Navbar({ user }: { user: any }) {
                 </Button>
               </Link>
               <div className="h-8 w-8 rounded-full bg-accent flex items-center justify-center text-accent-foreground font-bold border-2 border-background shadow-sm">
-                {user.name.charAt(0)}
+                {userInitial}
               </div>
             </>
           ) : (
