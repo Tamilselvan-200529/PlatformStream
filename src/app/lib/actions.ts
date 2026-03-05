@@ -6,17 +6,19 @@ import { setSession, logout } from './auth';
 
 /**
  * SESSION ACTIONS
- * These actions only manage the server-side cookie.
- * Firebase logic is strictly client-side to maintain authentication context.
+ * These actions manage the server-side cookie.
  */
 
 export async function createSessionAction(userId: string) {
   await setSession(userId);
+  // Revalidate the root to ensure navbar updates immediately
+  revalidatePath('/', 'layout');
   return { success: true };
 }
 
 export async function signOutAction() {
   await logout();
+  revalidatePath('/', 'layout');
   redirect('/login');
 }
 
