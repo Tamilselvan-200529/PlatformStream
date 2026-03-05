@@ -1,17 +1,46 @@
-import { getSession } from '@/app/lib/auth';
-import { db } from '@/app/lib/db';
+'use client';
+
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { query, collection, orderBy } from 'firebase/firestore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { PlusCircle, Edit3, Trash2, Globe, Lock, MoreVertical } from 'lucide-react';
+import { PlusCircle, Edit3, Trash2, Globe, Lock, FileText, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { deleteBlog } from '@/app/lib/actions';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Blog } from '@/app/lib/db';
 
-export default async function MyBlogsPage() {
-  const user = await getSession();
-  if (!user) return null;
+export default function MyBlogsPage() {
+  const { user } = useUser();
+  const firestore = useFirestore();
 
-  const userBlogs = db.blogs.filter(b => b.userId === user.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const userBlogsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+      collection(firestore, 'users', user.uid, 'draft_blogs'),
+      orderBy('createdAt', 'desc')
+    );
+  }, [firestore, user]);
+
+  const { data: blogs, isLoading } = useCollection<Blog>(userBlogsQuery);
+
+  function handleDelete(blogId: string) {
+    if (!user || !firestore) return;
+    if (!confirm('Are you sure you want to delete this post?')) return;
+    
+    // Delete from drafts
+    deleteDocumentNonBlocking(doc(firestore, 'users', user.uid, 'draft_blogs', blogId));
+    // Delete from published
+    deleteDocumentNonBlocking(doc(firestore, 'published_blogs', blogId));
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
@@ -29,7 +58,7 @@ export default async function MyBlogsPage() {
       </div>
 
       <div className="grid gap-4">
-        {userBlogs.length === 0 ? (
+        {!blogs || blogs.length === 0 ? (
           <Card className="border-dashed border-2 bg-transparent">
             <CardContent className="py-20 flex flex-col items-center justify-center space-y-4">
               <div className="h-16 w-16 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
@@ -45,7 +74,7 @@ export default async function MyBlogsPage() {
             </CardContent>
           </Card>
         ) : (
-          userBlogs.map(blog => (
+          blogs.map(blog => (
             <Card key={blog.id} className="border-none shadow-sm hover:shadow-md transition-all overflow-hidden bg-white">
               <CardContent className="p-0">
                 <div className="flex items-center p-6 gap-6">
@@ -72,11 +101,14 @@ export default async function MyBlogsPage() {
                         <span className="hidden md:inline">Edit</span>
                       </Button>
                     </Link>
-                    <form action={async () => { 'use server'; await deleteBlog(blog.id); }}>
-                      <Button variant="ghost" size="sm" className="text-destructive hover:bg-destructive/5 hover:text-destructive">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </form>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-destructive hover:bg-destructive/5 hover:text-destructive"
+                      onClick={() => handleDelete(blog.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -88,4 +120,4 @@ export default async function MyBlogsPage() {
   );
 }
 
-import { FileText } from 'lucide-react';
+import { doc } from 'firebase/firestore';

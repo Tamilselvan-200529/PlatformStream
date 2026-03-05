@@ -35,6 +35,7 @@ export default function LoginPage() {
         const userCredential = await signInWithEmailAndPassword(auth, email, password);
         user = userCredential.user;
       } catch (authError: any) {
+        // Prototype mode: Auto-register if not found
         if (authError.code === 'auth/user-not-found' || authError.code === 'auth/invalid-credential') {
           const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
           user = newUserCredential.user;
@@ -44,7 +45,7 @@ export default function LoginPage() {
       }
 
       if (user) {
-        // Ensure profile exists in Firestore (Client-side write to respect Security Rules)
+        // 1. Ensure profile exists in Firestore (Client-side write)
         const userRef = doc(firestore, 'users', user.uid);
         const userSnap = await getDoc(userRef);
         
@@ -52,13 +53,15 @@ export default function LoginPage() {
           await setDoc(userRef, {
             id: user.uid,
             email: user.email,
-            name: user.displayName || 'Creator',
+            name: user.displayName || email.split('@')[0],
             createdAt: new Date().toISOString()
           });
         }
 
-        // Set session on server
+        // 2. Set session on server (Cookie only)
         await createSessionAction(user.uid);
+        
+        // 3. Redirect
         router.push('/dashboard');
         router.refresh();
       }

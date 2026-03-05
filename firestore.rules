@@ -6,74 +6,32 @@ service cloud.firestore {
      * PlatformStream Security Rules
      *
      * Core Philosophy: 
-     * This ruleset enforces a strict user-ownership model designed for a content-streaming blog platform. 
-     * Access control is primary, while data schema validation is kept minimal to support rapid prototyping.
-     *
-     * Data Structure:
-     * - Private user data (profiles and drafts) are nested under /users/{userId}.
-     * - Public content (published blogs, likes, and comments) is stored in top-level or nested collections 
-     *   relying on denormalized ownership fields.
-     *
-     * Key Security Decisions:
-     * 1. Path-Based Authorization: Private data is secured by matching the {userId} in the path 
-     *    to the authenticated user's UID, avoiding expensive lookups.
-     * 2. Denormalization for Writes: Published content, comments, and likes include a 'userId' field 
-     *    at the root level. This allows for fast, O(1) ownership checks on updates and deletions.
-     * 3. Structural Segregation: Drafts and Published blogs are separated into different collections. 
-     *    This ensures that public listing queries never accidentally leak unpublished content.
-     * 4. Relational Integrity: On document creation, the rules enforce that internal ownership fields 
-     *    must match the authenticated user's ID to prevent identity spoofing.
+     * This ruleset enforces a strict user-ownership model. 
+     * Private data is locked to owners, while public content is readable by all.
      */
 
-    // --- Global Helper Functions ---
-
-    /**
-     * @description Checks if a user is authenticated with Firebase Auth.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * @description Checks if the provided ID matches the authenticated user's UID.
-     * @param userId The UID to check against.
-     */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    /**
-     * @description Combines an ownership check with a check for document existence.
-     * Used for update and delete operations to ensure state-changing requests are valid.
-     * @param userId The UID of the intended owner.
-     */
     function isExistingOwner(userId) {
       return resource != null && isOwner(userId);
     }
 
     // --- Collection Rules ---
 
-    /**
-     * @description Rules for user profile documents.
-     * @path /users/{userId}
-     * @allow get (isOwner), create (isOwner), update/delete (isExistingOwner)
-     * @deny list (always), write (mismatched userId)
-     * @principle Restricts access to a user's own profile tree and prevents user enumeration via listing.
-     */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false; // Prevent listing of all users for privacy
+      // Allow public GET for author profile visibility (name, bio)
+      allow get: if true; 
+      allow list: if false; 
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
 
-      /**
-       * @description Rules for blog drafts. These are private to the author.
-       * @path /users/{userId}/draft_blogs/{blogId}
-       * @allow get/list (isOwner), create (isOwner), update/delete (isExistingOwner)
-       * @deny get/list (any other user)
-       * @principle Path-based authorization ensures drafts are strictly private to the user path.
-       */
       match /draft_blogs/{blogId} {
         allow get, list: if isOwner(userId);
         allow create: if isOwner(userId) && request.resource.data.userId == userId;
@@ -82,26 +40,12 @@ service cloud.firestore {
       }
     }
 
-    /**
-     * @description Rules for published blogs. Publicly readable, owner-only writes.
-     * @path /published_blogs/{blogId}
-     * @allow get/list (true), create (signed in as author), update/delete (is author)
-     * @deny create (mismatched userId), update/delete (not the author)
-     * @principle Public access for consumption with owner-only control using denormalized 'userId'.
-     */
     match /published_blogs/{blogId} {
       allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(resource.data.userId);
 
-      /**
-       * @description Rules for likes on a specific blog post.
-       * @path /published_blogs/{blogId}/likes/{likeId}
-       * @allow get/list (true), create (signed in as liker), delete (is liker)
-       * @deny update (likes are usually immutable or owner-only)
-       * @principle Uses denormalized 'userId' to allow users to manage their own likes on public content.
-       */
       match /likes/{likeId} {
         allow get, list: if true;
         allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
@@ -109,13 +53,6 @@ service cloud.firestore {
         allow delete: if isExistingOwner(resource.data.userId);
       }
 
-      /**
-       * @description Rules for comments on a specific blog post.
-       * @path /published_blogs/{blogId}/comments/{commentId}
-       * @allow get/list (true), create (signed in as author), update/delete (is author)
-       * @deny update/delete (not the comment author)
-       * @principle Protects user comments while keeping them publicly visible within the blog context.
-       */
       match /comments/{commentId} {
         allow get, list: if true;
         allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
